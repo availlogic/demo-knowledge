@@ -4,48 +4,46 @@ This document establishes the deterministic Acceptance Criteria and Definition o
 
 ---
 
-## 1. Feature AC-01: Grounded Q&A Performance & Citations
+## 1. Feature AC-01: Multi-Document Hybrid RAG Q&A & Dual Attribution
 
 ### Acceptance Conditions
-- [ ] Every AI-generated answer MUST be derived exclusively from document text chunks supplied in `relevantChunks`.
-- [ ] Every factual claim derived from a chunk MUST contain an inline citation badge formatted strictly as `[Section X.Y]` (e.g. `[Section 3.2]`).
+- [ ] Every AI-generated answer MUST be derived strictly from context chunks retrieved across the enterprise document repository using Hybrid Search (Lexical Token Matching + Semantic Vector Matching).
+- [ ] Every factual claim derived from a retrieved chunk MUST contain an inline citation badge formatted as `[DocTitle - Section X.Y]` (e.g. `[Handbook - Section 3.2]`, `[Expense - Section 5.3]`).
 - [ ] Key figures, monetary limits, leave days, and thresholds MUST be styled in bold (`**text**`).
-- [ ] Citations MUST correspond to valid section IDs present in the active document dataset (`handbook`, `it-security`, or `travel-expense`).
+- [ ] Citations MUST reference valid documents and section IDs present in the indexed document repository (`doc-handbook`, `doc-it-policy`, `doc-expense`, `doc-remote-work`).
 
 ### Definition of Done (DoD)
-- Unit and integration tests verify zero citation hallucinations across all curated question sets.
-- Automated API contract tests confirm `citedSections` array in `200 OK` response payload contains exact cited section IDs.
+- Unit and integration tests verify zero citation hallucinations across all multi-document test queries.
+- Automated API contract tests confirm `citations` array in `200 OK` response payload contains valid `documentId`, `sectionId`, `matchType` (`lexical` | `vector` | `hybrid`), `chunkId`, and `tokenOffsets`.
 
 ---
 
-## 2. Feature AC-02: Citation Auto-Scroll & Amber Visual Highlighting
+## 2. Feature AC-02: Citation Click & Dual-Level Position Highlighting
 
 ### Acceptance Conditions
-- [ ] Clicking any inline citation badge `[Section X.Y]` in desktop view (>=1024px) MUST trigger smooth scrolling (`scrollIntoView({ behavior: 'smooth', block: 'center' })`) to target element `#section-x-y` in Document Viewer.
-- [ ] The cited document section paragraph MUST apply an amber background highlight (`#FEF3C7`) with a 4px left amber border (`#F59E0B`).
-- [ ] The amber highlight animation MUST persist for 4 seconds before gracefully fading back to standard background (`#FAFAF9`).
-- [ ] Manual scrolling in the Document Viewer MUST remain fully responsive during and after citation highlight animations.
+- [ ] Clicking any inline citation badge `[DocTitle - Section X.Y]` in desktop view (>=1024px) MUST load/switch to the referenced document in the Document Viewer if not already active.
+- [ ] Document Viewer MUST trigger smooth scrolling (`scrollIntoView({ behavior: 'smooth', block: 'center' })`) to target section element `#section-x-y`.
+- [ ] **Chunk-Level Highlighting (Vector Match)**: The target section/paragraph MUST apply an amber background block highlight (`#FEF3C7`) with a 4px left border (`#F59E0B`).
+- [ ] **Token-Level Highlighting (Lexical Match)**: Exact matched terms returned in `tokenOffsets` MUST be rendered with a bright yellow text highlight (`#FEF08A`) and bold font weight.
+- [ ] The visual highlights MUST persist for 4 seconds before gracefully fading back to standard background (`#FAFAF9`).
 
 ### Definition of Done (DoD)
 - Functional test cases `FTC-CIT-01` and `FTC-CIT-02` pass with 0 failures.
-- Visual inspection confirms WCAG AAA contrast ratio (17.5:1) for Slate-900 text on Amber-100 highlight background.
+- Visual inspection confirms WCAG AAA contrast ratio for Slate-900 text on Amber-100 and Yellow-200 highlight backgrounds.
 
 ---
 
-## 3. Feature AC-03: Multi-Document Selector Scope Switching
+## 3. Feature AC-03: Global Multi-Document Search Scope & Optional Filter
 
 ### Acceptance Conditions
-- [ ] Top header of Document Viewer MUST present a styled dropdown selector listing:
-  1. *TechCorp Employee Handbook 2026* (`handbook`, Default)
-  2. *IT Security & Data Handling Policy* (`it-security`)
-  3. *Travel & Expense Guidelines* (`travel-expense`)
-- [ ] Selecting a new document option MUST instantly update the Document Viewer text and Table of Contents without page reload.
-- [ ] Switching documents MUST refresh Quick Question pills to present domain-relevant prompts for the new active document.
-- [ ] Future Q&A queries MUST execute retrieval strictly over the newly selected document's chunk dataset.
+- [ ] Workspace MUST execute Q&A queries across ALL indexed enterprise documents by default without forcing single-document selection.
+- [ ] Document scope bar MUST display tags for *All Documents* (Default), *Employee Handbook*, *IT Security Policy*, *Expense & Travel Guidelines*, and *Remote Work Policy*.
+- [ ] Selecting a specific document tag MUST filter search scope to only query the selected document; selecting *All Documents* resets scope to global repository search.
+- [ ] Multi-document queries (e.g. asking about both leave days and expense limits) MUST return synthesized answers citing multiple documents.
 
 ### Definition of Done (DoD)
-- Integration test `ITC-RET-02` confirms document scope isolation.
-- E2E scenario `E2E-04` passes end-to-end multi-document Q&A workflow.
+- Integration test `ITC-RET-02` confirms multi-document hybrid retrieval fusion (RRF).
+- E2E scenario `E2E-04` passes end-to-end cross-document Q&A workflow.
 
 ---
 

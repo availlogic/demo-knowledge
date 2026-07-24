@@ -1,6 +1,6 @@
 # Demo 2: Knowledge Base Q&A
 
-> **Project**: Enterprise Employee Handbook RAG Q&A with Source Citations
+> **Project**: Enterprise Multi-Document Hybrid RAG Q&A with Precise Source Positioning
 > **Subdomain**: `knowledge.availlogic.com`
 > **Service**: Knowledge AI
 > **Target Industry**: HR / Enterprise Knowledge Management / Compliance
@@ -9,9 +9,9 @@
 
 ## 1. Overview
 
-This demo showcases a RAG (Retrieval-Augmented Generation) knowledge assistant. Visitors interact with an AI that answers questions about a fictional company's employee handbook, with every answer citing specific sections of the source document. The split-pane interface lets users see both the conversation and the original document simultaneously, with interactive cross-referencing.
+This demo showcases a multi-document Hybrid RAG (Retrieval-Augmented Generation) knowledge assistant. Visitors interact with an AI that answers questions across an entire enterprise document library (Employee Handbook, IT Security Policy, Expense & Travel Policy, Remote Work Guidelines), with every answer citing specific documents and sections. The split-pane interface lets users view the conversation alongside the relevant source documents with dual-level interactive cross-referencing (token-level lexical highlights and chunk-level vector highlights).
 
-The core value proposition: AI answers are **grounded in your actual documents**, not hallucinated. Every claim links back to the source text.
+The core value proposition: AI answers are **grounded across your entire document repository** using hybrid retrieval (lexical token matching + semantic vector matching), with precise attribution back to the exact source document and section.
 
 ---
 
@@ -30,63 +30,69 @@ The core value proposition: AI answers are **grounded in your actual documents**
 Light mode only. Color palette inspired by knowledge/documentation platforms - warm neutrals with a deep purple or indigo as the primary accent (scholarly, trustworthy, knowledge-oriented).
 
 ```
-┌──────────────────────────────────────────────────────────────────────┐
-│  [AvailLogic Logo -> availlogic.com]   Knowledge Base Q&A      [?] │  <- Topbar
-├──────────────────────────────────────────────────────────────────────┤
-│                                                                      │
-│  ┌─ Intro Banner ──────────────────────────────────────────────────┐ │
-│  │  Ask questions about company policies.                          │ │
-│  │  Every answer cites the source document.                        │ │
-│  └─────────────────────────────────────────────────────────────────┘ │
-│                                                                      │
-│  ┌─ Chat Panel (Left) ──────────┐  ┌─ Document Viewer (Right) ───┐ │
-│  │                              │  │                              │ │
-│  │  ┌─ Quick Questions ──────┐  │  │  ┌─ Document Title ───────┐ │ │
-│  │  │ "How many days..."     │  │  │  │ TechCorp Employee      │ │ │
-│  │  │ "What is the..."       │  │  │  │ Handbook 2026          │ │ │
-│  │  │ "Can I work..."        │  │  │  └────────────────────────┘ │ │
-│  │  └────────────────────────┘  │  │                              │ │
-│  │                              │  │  ┌─ Table of Contents ────┐ │ │
-│  │  ┌─ Conversation ─────────┐  │  │  │ 1. Introduction        │ │ │
-│  │  │                        │  │  │  │ 2. Working Hours       │ │ │
-│  │  │  User: How many days   │  │  │  │ 3. Leave Policies      │ │ │
-│  │  │  of annual leave?      │  │  │  │ 4. Expenses            │ │ │
-│  │  │                        │  │  │  │ 5. Remote Work         │ │ │
-│  │  │  AI: According to      │  │  │  │ ...                    │ │ │
-│  │  │  [Section 3.2], all    │  │  │  └────────────────────────┘ │ │
-│  │  │  full-time employees   │  │  │                              │ │
-│  │  │  receive 25 days...    │  │  │  ┌─ Document Content ─────┐ │ │
-│  │  │                        │  │  │  │                        │ │ │
-│  │  └────────────────────────┘  │  │  │  3.2 Annual Leave      │ │ │
-│  │                              │  │  │  ██████████████████████ │ │ │
-│  │  ┌─ Input ────────────────┐  │  │  │  <- highlighted text   │ │ │
-│  │  │ Ask a question...  [→] │  │  │  │                        │ │ │
-│  │  └────────────────────────┘  │  │  └────────────────────────┘ │ │
-│  └──────────────────────────────┘  └──────────────────────────────┘ │
-│                                                                      │
-│  ┌─ RAG Transparency Panel (Collapsible) ──────────────────────────┐ │
-│  │  Retrieved Chunks: [Chunk 1: Section 3.2, Score 0.94] [...]     │ │
-│  └─────────────────────────────────────────────────────────────────┘ │
-│                                                                      │
-│  ┌─ Bottom CTA ────────────────────────────────────────────────────┐ │
-│  │  Build an AI assistant for your own documents.                   │ │
-│  └─────────────────────────────────────────────────────────────────┘ │
-└──────────────────────────────────────────────────────────────────────┘
+┌────────────────────────────────────────────────────────────────────────────────────────┐
+│  [AvailLogic Logo -> availlogic.com]   Multi-Document Knowledge Base Q&A        [?]   │  <- Topbar
+├────────────────────────────────────────────────────────────────────────────────────────┤
+│                                                                                        │
+│  ┌─ Intro Banner ────────────────────────────────────────────────────────────────────┐ │
+│  │  Ask questions across the entire document repository.                              │ │
+│  │  Hybrid search (Lexical Token + Semantic Vector) grounds every answer with citations.│ │
+│  └───────────────────────────────────────────────────────────────────────────────────┘ │
+│                                                                                        │
+│  ┌─ Document Selector & Scope Bar ───────────────────────────────────────────────────┐ │
+│  │  [✓ All Documents (4)] [ Employee Handbook ] [ IT Security ] [ Expense Policy ]    │ │
+│  └───────────────────────────────────────────────────────────────────────────────────┘ │
+│                                                                                        │
+│  ┌─ Chat Panel (Left) ──────────┐  ┌─ Multi-Document Viewer (Right) ─────────────────┐ │
+│  │                              │  │                                                 │ │
+│  │  ┌─ Quick Questions ──────┐  │  │  ┌─ Active Document Header ───────────────────┐ │ │
+│  │  │ "How many days..."     │  │  │  │ TechCorp Employee Handbook 2026            │ │ │
+│  │  │ "What is expense..."   │  │  │  └─────────────────────────────────────────┘ │ │
+│  │  │ "Password rules..."    │  │  │                                                 │ │
+│  │  └────────────────────────┘  │  │  ┌─ Table of Contents / Document Switcher ─────┐ │ │
+│  │                              │  │  │ [Doc 1] Handbook  [Doc 2] IT Security... │ │ │
+│  │  ┌─ Conversation ─────────┐  │  │  └─────────────────────────────────────────┘ │ │
+│  │  │                        │  │  │                                                 │ │
+│  │  │  User: What is annual  │  │  │  ┌─ Document Content ────────────────────────┐ │ │
+│  │  │  leave & expense limit?│  │  │  │                                              │ │ │
+│  │  │                        │  │  │  │  3.2 Annual Leave                            │ │ │
+│  │  │  AI: Leave is 25 days  │  │  │  │  ██████████████████████ (Vector Chunk Highlight)│ │
+│  │  │  [Handbook - Sec 3.2]. │  │  │  │  ...                                         │ │ │
+│  │  │  Lunch limit is £25    │  │  │  │  Expense limit is <u>£25</u> (Lexical Token Highlight)│
+│  │  │  [Expense - Sec 5.3].  │  │  │  │                                              │ │ │
+│  │  └────────────────────────┘  │  │  └──────────────────────────────────────────┘ │ │
+│  │                              │  └─────────────────────────────────────────────────┘ │
+│  │  ┌─ Input ────────────────┐  │                                                      │
+│  │  │ Ask across all docs... │  │                                                      │
+│  │  └────────────────────────┘  │                                                      │
+│  └──────────────────────────────┘                                                      │
+│                                                                                        │
+│  ┌─ RAG Transparency Panel (Collapsible) ────────────────────────────────────────────┐ │
+│  │  Hybrid Search Fusion (RRF Top Chunks):                                             │ │
+│  │  • [Chunk 1] Doc: Handbook | Lexical Rank: #1 (Offsets: 124-145) | Vector Rank: #2 │ │
+│  │  • [Chunk 2] Doc: Expense  | Lexical Rank: #3 | Vector Rank: #1 (Score: 0.92)       │ │
+│  └───────────────────────────────────────────────────────────────────────────────────┘ │
+│                                                                                        │
+│  ┌─ Bottom CTA ──────────────────────────────────────────────────────────────────────┐ │
+│  │  Build an AI assistant for your own enterprise documents.                         │ │
+│  └───────────────────────────────────────────────────────────────────────────────────┘ │
+└────────────────────────────────────────────────────────────────────────────────────────┘
 ```
 
 ### 3.2 Responsive Behavior
 
-- **Desktop (>= 1024px)**: Side-by-side layout, roughly 45% chat / 55% document.
-- **Tablet (768px - 1023px)**: Same ratio but tighter spacing.
-- **Mobile (< 768px)**: Tabbed interface. Two tabs: "Ask" (chat) and "Document" (viewer). When user clicks a source citation in the chat, automatically switch to Document tab and scroll to the cited section.
+- **Desktop (>= 1024px)**: Side-by-side layout, roughly 45% chat / 55% multi-document viewer.
+- **Tablet (768px - 1023px)**: Same ratio with tighter padding and collapsible document selector.
+- **Mobile (< 768px)**: Tabbed interface: "Ask" (chat) and "Document Source" (viewer). When user clicks a multi-doc citation badge in chat, it automatically switches to the Document tab, loads the referenced document, and scrolls to the exact highlighted section.
 
 ### 3.3 Design Details
 
-- **Color Palette**: White (#FFFFFF) background, Stone-50 (#FAFAF9) document panel, Indigo-600 (#4F46E5) primary accent for citations and links, Amber-100 (#FEF3C7) for document highlight backgrounds, Slate-700 (#334155) text.
-- **Typography**: Inter for UI, serif font (e.g. Merriweather or Georgia) for document content to distinguish it from the chat UI.
-- **Citation links**: Styled as inline pill badges `[Section 3.2]` in Indigo color, clickable.
-- **Document highlights**: Yellow/amber background with subtle left border when a source is referenced.
-- **Chat bubbles**: User messages right-aligned with light blue background, AI messages left-aligned with white background and subtle border.
+- **Color Palette**: White (#FFFFFF) background, Stone-50 (#FAFAF9) document panel, Indigo-600 (#4F46E5) primary accent for citations and links, Amber-100 (#FEF3C7) for vector chunk highlights, Yellow-200 (#FEF08A) with underline for token-level lexical highlights, Slate-700 (#334155) text.
+- **Typography**: Inter for UI, serif font (e.g. Merriweather or Georgia) for document content.
+- **Citation links**: Styled as inline pill badges `[Handbook - Sec 3.2]` in Indigo color, clickable.
+- **Dual-Level Highlighting**:
+  - **Vector Chunk Highlight**: Amber background block around the retrieved paragraph/chunk.
+  - **Lexical Token Highlight**: Bright yellow highlight with bold text for exact matched keywords/tokens.
 
 ---
 
@@ -94,117 +100,120 @@ Light mode only. Color palette inspired by knowledge/documentation platforms - w
 
 ### 4.1 Initial State
 
-- Chat panel shows a welcome message from the AI: "Hello! I'm the TechCorp Knowledge Assistant. Ask me anything about company policies, benefits, or procedures. I'll answer based on our Employee Handbook and show you the exact source."
-- Below the welcome message, 6-8 quick question buttons are displayed.
-- Document viewer shows the handbook's cover page / table of contents.
+- Chat panel shows a welcome message: "Hello! I'm the Enterprise Knowledge Assistant. Ask me anything across our company document library (Employee Handbook, IT Security Policy, Expense & Travel Guidelines, Remote Work Policy). I will perform a hybrid search (lexical + vector) and provide precise citations."
+- Document scope defaults to "All Documents" (no single "current document" restriction).
+- 6-8 quick question buttons displayed covering multiple policy topics.
 - RAG Transparency Panel is collapsed by default.
 
 ### 4.2 Quick Question Flow
 
-1. Visitor clicks a quick question button (e.g. "How many days of annual leave do I get?").
-2. Question appears as a user message in the chat.
-3. Chat shows a typing indicator ("Searching documents...").
-4. API call to Cloudflare Function with the question + relevant document chunks.
-5. AI response appears with citation markers like `[Section 3.2]`.
-6. Document viewer automatically scrolls to Section 3.2 and highlights the relevant paragraph with an amber background.
-7. RAG Transparency Panel updates (if expanded) showing which chunks were retrieved and their relevance scores.
+1. Visitor clicks a quick question (e.g. "What is the expense limit for lunches and remote work equipment?").
+2. Question submitted to the hybrid retrieval pipeline.
+3. System runs dual-index matching:
+   - **Lexical Token Index**: Finds exact token occurrences and character offset ranges (`startOffset`, `endOffset`).
+   - **Semantic Vector Index**: Calculates cosine similarity across document chunk embeddings.
+   - **Reciprocal Rank Fusion (RRF)**: Combines token rank and vector rank into unified Top-K chunks.
+4. LLM synthesizes an answer referencing multiple documents (e.g. `[Expense Policy - Sec 5.3]` and `[Remote Work - Sec 6.2]`).
+5. Clicking any citation loads the corresponding document and auto-scrolls to the exact position, displaying chunk-level amber background and token-level yellow underline.
 
 ### 4.3 Free-form Question Flow
 
-1. Visitor types a question in the input field and presses Enter or clicks send.
-2. Same flow as quick question.
-3. If the question is unrelated to the handbook content, AI responds: "I couldn't find information about that in the Employee Handbook. I can only answer questions based on the company documentation. Try asking about leave policies, expenses, remote work, or other HR topics."
+1. Visitor types a question into the global search bar.
+2. System queries across all indexed documents in the repository.
+3. If no relevant chunks match threshold, AI responds: "I couldn't find relevant details across the company document library. Please try asking about leave policies, IT security rules, travel expense limits, or remote work guidelines."
 
 ### 4.4 Citation Click Flow
 
-1. Visitor clicks a citation marker `[Section 3.2]` in an AI response.
-2. Document viewer scrolls smoothly to Section 3.2.
-3. The referenced paragraph is highlighted with an amber background and a subtle animation (fade-in highlight).
-4. On mobile: automatically switches to the "Document" tab.
-
-### 4.5 Multi-turn Conversation
-
-- Previous messages remain visible in the chat.
-- The Cloudflare Function receives the last 2-3 messages as conversation history for context continuity.
-- The AI can reference previous answers: "As I mentioned earlier regarding Section 3.2..."
-
-### 4.6 Error States
-
-- **Rate limit**: Friendly message in chat: "You've reached the demo limit. Visit availlogic.com to discuss building your own knowledge assistant."
-- **API error**: "Sorry, I'm having trouble connecting. Please try again in a moment."
-- **Empty input**: Send button is disabled.
+1. Visitor clicks a citation badge `[IT Policy - Sec 7.2]` in an AI response.
+2. Document viewer switches active document to "IT Policy" if not currently displayed.
+3. Document viewer scrolls smoothly to Section 7.2.
+4. Paragraph is highlighted with chunk background (amber) and exact matched tokens highlighted (yellow underline).
 
 ---
 
 ## 5. Technical Architecture
 
-### 5.1 Project Structure
+### 5.1 Hybrid Search & Retrieval Architecture
 
 ```
-knowledge-demo/
-├── src/
-│   ├── App.tsx
-│   ├── main.tsx
-│   ├── index.css
-│   ├── components/
-│   │   ├── Topbar.tsx
-│   │   ├── IntroBanner.tsx
-│   │   ├── ChatPanel.tsx          # Conversation + input
-│   │   ├── ChatMessage.tsx        # Individual message bubble
-│   │   ├── QuickQuestions.tsx      # Pre-set question buttons
-│   │   ├── DocumentViewer.tsx     # Scrollable document content
-│   │   ├── DocumentSection.tsx    # Individual document section
-│   │   ├── CitationBadge.tsx      # Clickable [Section X.Y] badge
-│   │   ├── RAGPanel.tsx           # Collapsible retrieval details
-│   │   ├── BottomCTA.tsx
-│   │   └── RateLimitBanner.tsx
-│   ├── data/
-│   │   ├── handbook.ts            # Full handbook content, structured by sections
-│   │   ├── chunks.ts              # Pre-chunked text with section IDs
-│   │   └── quickQuestions.ts      # Pre-set question list
-│   ├── types/
-│   │   └── index.ts
-│   └── utils/
-│       ├── api.ts
-│       └── chunkRetrieval.ts      # Simple keyword-based chunk retrieval
-├── functions/
-│   └── api/
-│       ├── ask.ts                 # LLM Q&A endpoint
-│       └── _middleware.ts         # Rate limiting
-├── public/
-│   └── favicon.ico
-├── package.json
-├── tsconfig.json
-├── vite.config.ts
-├── tailwind.config.js
-├── postcss.config.js
-└── wrangler.toml
+User Query
+   │
+   ├──► [ Lexical Token Indexer / BM25 ] ──► Token Matches + Offsets [start_offset, end_offset]
+   │                                                                           │
+   ├──► [ Semantic Vector Store / Embeddings ] ──► Dense Vector Similarity + Chunk ID
+   │                                                                           │
+   └───────────────────────► [ RRF Fusion & Reranker Engine ] ◄────────────────┘
+                                            │
+                                  Top-K Unified Context
+                                            │
+                                   [ LLM Synthesis ]
+                                            │
+                             Response + Multi-Doc Citations
 ```
 
-### 5.2 Frontend Stack
-
-- **Framework**: Vite + React 18 + TypeScript
-- **Styling**: Tailwind CSS (light mode only)
-- **Scroll behavior**: `scrollIntoView({ behavior: 'smooth', block: 'center' })`
-- **Mobile tabs**: Simple state-driven tab component, no routing needed
-
-### 5.3 Document Data Structure
-
-The handbook content is stored as structured TypeScript data:
+### 5.2 Document Data Structure
 
 ```typescript
-interface HandbookSection {
-  id: string;          // e.g. "3.2"
-  title: string;       // e.g. "Annual Leave"
-  parentId?: string;   // e.g. "3" for nesting
-  content: string;     // Full text of this section
+export interface SourceDocument {
+  id: string;            // e.g. "doc-handbook", "doc-it-policy"
+  title: string;         // e.g. "TechCorp Employee Handbook 2026"
+  category: string;      // e.g. "HR", "IT", "Finance"
+  sections: Section[];
 }
 
-interface HandbookChunk {
-  chunkId: string;     // e.g. "chunk-12"
-  sectionId: string;   // Links to HandbookSection.id
-  text: string;        // The chunk text (200-400 words)
-  keywords: string[];  // Pre-extracted keywords for simple retrieval
+export interface Section {
+  id: string;            // e.g. "3.2"
+  documentId: string;    // Belongs to parent document
+  title: string;         // e.g. "Annual Leave"
+  content: string;       // Full text content
+}
+
+export interface HybridChunk {
+  chunkId: string;       // e.g. "chunk-handbook-12"
+  documentId: string;    // Document identifier
+  documentTitle: string; // Document display name
+  sectionId: string;     // Section reference
+  text: string;          // Chunk text (200-400 words)
+  tokenOffsets: Array<{ term: string; start: number; end: number }>; // Lexical token positions
+  vectorEmbedding?: number[]; // Semantic vector representation
+}
+```
+
+### 5.3 Cloudflare Pages Function: `/api/ask`
+
+**Endpoint**: `POST /api/ask`
+
+**Request Body**:
+```json
+{
+  "question": "What is the expense limit for lunch and password requirements?",
+  "selectedDocId": null,
+  "conversationHistory": []
+}
+```
+
+**Response Body**:
+```json
+{
+  "answer": "According to **[Expense Policy - Section 5.3]**, the meal allowance limit for lunch is **£25**. Password requirements specified in **[IT Security Policy - Section 7.2]** mandate at least 14 characters with multi-factor authentication.",
+  "citations": [
+    {
+      "documentId": "doc-expense",
+      "documentTitle": "Expense & Travel Policy",
+      "sectionId": "5.3",
+      "matchType": "hybrid",
+      "chunkId": "chunk-expense-05",
+      "tokenOffsets": [{ "term": "£25", "start": 142, "end": 145 }]
+    },
+    {
+      "documentId": "doc-it-policy",
+      "documentTitle": "IT Security Policy",
+      "sectionId": "7.2",
+      "matchType": "vector",
+      "chunkId": "chunk-it-11",
+      "tokenOffsets": []
+    }
+  ]
 }
 ```
 

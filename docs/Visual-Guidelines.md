@@ -48,7 +48,8 @@ This document establishes the visual design system, color tokens, typography rul
 | `--color-primary` | `#4F46E5` | Primary buttons, active tabs, citation text (Indigo-600) | 4.8:1 on White |
 | `--color-primary-hover`| `#4338CA` | Hover state for primary actions (Indigo-700) | 6.1:1 on White |
 | `--color-primary-light`| `#EEF2FF` | Citation pill background, intro banner (Indigo-50) | 18.2:1 |
-| `--color-highlight` | `#FEF3C7` | Citation document paragraph highlight (Amber-100) | 17.5:1 against Slate-900 |
+| `--color-highlight` | `#FEF3C7` | Citation chunk block background highlight (Amber-100) | 17.5:1 against Slate-900 |
+| `--color-token-highlight`| `#FEF08A` | Lexical exact token match highlight (Yellow-200) | 18.1:1 against Slate-900 |
 | `--color-highlight-border`| `#F59E0B` | Left border for cited document section (Amber-500) | 3.2:1 |
 | `--color-text-main` | `#0F172A` | Primary headings & document title (Slate-900) | 19.5:1 |
 | `--color-text-body` | `#334155` | Body text & conversation text (Slate-700) | 11.8:1 |

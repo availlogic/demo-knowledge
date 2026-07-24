@@ -4,6 +4,7 @@ pages_build_output_dir = "dist"
 [vars]
 LLM_BASE_URL = "https://api.minimaxi.com/anthropic/v1/messages"
 LLM_MODEL_NAME = "MiniMax-M3"
+EMBEDDING_MODEL_NAME = "@cf/baai/bge-small-en-v1.5"
 RATE_LIMIT_MAX = "10"
 
 [[kv_namespaces]]

@@ -1,11 +1,11 @@
 import React from 'react';
 import { Bot, User } from 'lucide-react';
-import { ChatMessage as ChatMessageType } from '../types';
+import { ChatMessage as ChatMessageType, Citation } from '../types';
 import { CitationBadge } from './CitationBadge';
 
 interface ChatMessageProps {
   message: ChatMessageType;
-  onCitationClick: (sectionId: string) => void;
+  onCitationClick: (sectionId: string, citation?: Citation) => void;
 }
 
 export const ChatMessage: React.FC<ChatMessageProps> = ({
@@ -16,8 +16,8 @@ export const ChatMessage: React.FC<ChatMessageProps> = ({
 
   // Helper to render message content with CitationBadges and bold text formatting
   const renderFormattedContent = (content: string) => {
-    // Regex matching [Section X.Y] or [Section X.Y.Z]
-    const citationRegex = /\[Section\s+([0-9]+(?:\.[0-9]+)*)\]/g;
+    // Regex matching [DocTitle - Section X.Y] or [Section X.Y]
+    const citationRegex = /\[(?:([^\]]+?)\s*-\s*)?Section\s+([0-9]+(?:\.[0-9]+)*)\]/g;
     const parts = [];
     let lastIndex = 0;
     let match;
@@ -25,7 +25,13 @@ export const ChatMessage: React.FC<ChatMessageProps> = ({
     while ((match = citationRegex.exec(content)) !== null) {
       const matchIndex = match.index;
       const fullMatch = match[0];
-      const sectionId = match[1];
+      const docTitle = match[1];
+      const sectionId = match[2];
+
+      // Find matching citation object if present
+      const matchedCitation = message.citations?.find(
+        (c) => c.sectionId === sectionId || (docTitle && c.documentTitle?.toLowerCase().includes(docTitle.toLowerCase()))
+      );
 
       // Add text before citation
       if (matchIndex > lastIndex) {
@@ -37,6 +43,8 @@ export const ChatMessage: React.FC<ChatMessageProps> = ({
         <CitationBadge
           key={`citation-${matchIndex}-${sectionId}`}
           sectionId={sectionId}
+          citation={matchedCitation}
+          displayLabel={docTitle ? `${docTitle} - Sec ${sectionId}` : `Section ${sectionId}`}
           onCitationClick={onCitationClick}
         />
       );

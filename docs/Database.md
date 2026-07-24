@@ -18,11 +18,12 @@ All data models are strictly defined in `src/types/index.ts`.
 ```mermaid
 erDiagram
     DOCUMENT ||--|{ SECTION : contains
-    DOCUMENT ||--|{ CHUNK : contains
-    DOCUMENT ||--|{ QUICK_QUESTION : offers
-    SECTION ||--o{ CHUNK : references
-    CHAT_MESSAGE }|--o{ SECTION : cites
-    RAG_STATE }|--|{ CHUNK : inspects
+    DOCUMENT ||--|{ HYBRID_CHUNK : contains
+    SECTION ||--o{ HYBRID_CHUNK : references
+    CHAT_MESSAGE }|--o{ CITATION : contains
+    CITATION }|--|| DOCUMENT : references
+    CITATION }|--|| SECTION : references
+    RAG_STATE }|--|{ HYBRID_CHUNK : inspects
 
     DOCUMENT {
         string id PK
@@ -33,31 +34,35 @@ erDiagram
 
     SECTION {
         string id PK
+        string documentId FK
         string parentId FK
         string title
         string content
     }
 
-    CHUNK {
+    HYBRID_CHUNK {
         string chunkId PK
         string documentId FK
         string sectionId FK
         string sectionTitle
         string text
-        string_array keywords
+        object_array tokenOffsets
+        float_array vectorEmbedding
     }
 
-    QUICK_QUESTION {
-        string id PK
+    CITATION {
         string documentId FK
-        string text
+        string sectionId FK
+        string matchType
+        string chunkId FK
+        object_array tokenOffsets
     }
 
     CHAT_MESSAGE {
         string id PK
         string role
         string content
-        string_array citedSections
+        array citations
         number timestamp
     }
 

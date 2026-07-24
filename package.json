@@ -9,7 +9,8 @@
     "preview": "vite preview",
     "test": "vitest run",
     "test:watch": "vitest",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "generate:vectors": "npx tsx scripts/indexChunks.ts"
   },
   "dependencies": {
     "clsx": "^2.1.1",

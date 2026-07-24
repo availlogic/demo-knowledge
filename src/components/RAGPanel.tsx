@@ -1,17 +1,19 @@
 import React, { useState } from 'react';
 import { ChevronUp, ChevronDown, Database, Copy, Check } from 'lucide-react';
-import { RetrievedChunkInfo } from '../types';
+import { RetrievedChunkInfo, Citation } from '../types';
 
 interface RAGPanelProps {
   query: string;
   retrievedChunks: RetrievedChunkInfo[];
   citedSections: string[];
+  citations?: Citation[];
 }
 
 export const RAGPanel: React.FC<RAGPanelProps> = ({
   query,
   retrievedChunks,
   citedSections,
+  citations = [],
 }) => {
   const [isOpen, setIsOpen] = useState(false);
   const [copiedIndex, setCopiedIndex] = useState<number | null>(null);
@@ -39,7 +41,7 @@ export const RAGPanel: React.FC<RAGPanelProps> = ({
           <span>Inspect RAG Retrieval & Transparency</span>
           {retrievedChunks.length > 0 && (
             <span className="bg-indigo-600/80 text-white text-[11px] font-mono px-2 py-0.5 rounded-full">
-              {retrievedChunks.length} Chunks Matched
+              {retrievedChunks.length} Chunks Matched (Hybrid Search)
             </span>
           )}
         </div>
@@ -64,11 +66,13 @@ export const RAGPanel: React.FC<RAGPanelProps> = ({
                   <span className="text-slate-500">Query:</span> "{query}"
                 </div>
                 <div>
-                  <span className="text-slate-500">Cited Sections:</span>{' '}
-                  {citedSections.length > 0 ? (
+                  <span className="text-slate-500">Citations:</span>{' '}
+                  {citations.length > 0 ? (
                     <span className="text-indigo-400 font-bold">
-                      {citedSections.join(', ')}
+                      {citations.map((c) => `${c.documentTitle || c.documentId} Sec ${c.sectionId}`).join(' | ')}
                     </span>
+                  ) : citedSections.length > 0 ? (
+                    <span className="text-indigo-400 font-bold">{citedSections.join(', ')}</span>
                   ) : (
                     <span className="text-amber-400">None (Refusal / Off-Scope)</span>
                   )}
@@ -82,7 +86,7 @@ export const RAGPanel: React.FC<RAGPanelProps> = ({
               ) : (
                 <div className="space-y-3">
                   <h4 className="text-slate-400 font-semibold text-[11px] uppercase tracking-wider">
-                    Retrieved Chunks Telemetry:
+                    Hybrid Retrieval Telemetry (Lexical + Vector + RRF):
                   </h4>
                   {retrievedChunks.map((chunk, idx) => (
                     <div
@@ -92,7 +96,7 @@ export const RAGPanel: React.FC<RAGPanelProps> = ({
                       <div className="flex items-center justify-between mb-1">
                         <div className="flex items-center space-x-2">
                           <span className="text-indigo-400 font-bold">
-                            Section {chunk.sectionId}
+                            {chunk.documentTitle || chunk.documentId || 'Doc'} - Sec {chunk.sectionId}
                           </span>
                           <span className="text-slate-500 text-[10px]">
                             ID: {chunk.chunkId}
@@ -111,7 +115,7 @@ export const RAGPanel: React.FC<RAGPanelProps> = ({
                                 ? 'Hybrid Match'
                                 : chunk.source === 'vector'
                                 ? 'Vector Search'
-                                : 'Keyword Search'}
+                                : 'Lexical Token Match'}
                             </span>
                           )}
                         </div>
@@ -121,13 +125,14 @@ export const RAGPanel: React.FC<RAGPanelProps> = ({
                               RRF: {chunk.rrfScore.toFixed(4)}
                             </span>
                           )}
-                          {chunk.relevanceScore !== undefined && (
-                            <span className="bg-emerald-950 text-emerald-400 border border-emerald-800 px-2 py-0.5 rounded-md text-[10px] font-bold">
-                              Score: {(chunk.relevanceScore * 100).toFixed(0)}%
-                            </span>
-                          )}
                         </div>
                       </div>
+
+                      {chunk.tokenOffsets && chunk.tokenOffsets.length > 0 && (
+                        <div className="text-[10px] text-yellow-400 mb-1">
+                          Matched Terms: {chunk.tokenOffsets.map((o) => `"${o.term}" (${o.start}-${o.end})`).join(', ')}
+                        </div>
+                      )}
 
                       {chunk.relevanceNote && (
                         <p className="text-slate-400 text-[11px] mb-2 italic">

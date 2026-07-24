@@ -19,19 +19,20 @@ The Knowledge Base Q&A project is an interactive Retrieval-Augmented Generation 
 
 ## Product Goals
 
-- **Demonstrate Grounded AI Q&A**: Provide accurate answers derived exclusively from authoritative document content, eliminating hallucinations.
-- **Interactive Source Attribution**: Link every claim directly to exact sections of the source document, with synchronous highlighting and auto-scrolling.
+- **Demonstrate Multi-Document Hybrid RAG**: Provide accurate answers derived across all enterprise documents simultaneously using hybrid search (lexical token matching + semantic vector matching), eliminating hallucinations.
+- **Interactive Dual-Level Attribution**: Link every claim directly to exact document sections, with synchronous token-level (yellow) and chunk-level (amber) highlighting and auto-scrolling.
 - **Dual-Pane Experience**: Present a side-by-side view of chat interactions and full document context on desktop, adapting to a responsive tabbed view on mobile.
-- **Drive Enterprise Conversion**: Act as a compelling interactive demo that showcases AvailLogic's custom RAG and knowledge AI capabilities.
+- **Drive Enterprise Conversion**: Act as a compelling interactive demo that showcases AvailLogic's custom multi-document RAG and knowledge AI capabilities.
 
 ## Core Capabilities
 
-- **Split-Pane Workspace**: Dual-panel layout featuring a conversational AI interface on one side and a structured document viewer on the other.
-- **Multi-Document Support**: Interactive dropdown selector allowing users to switch between Employee Handbook, IT Security Policy, and Travel Expense Guidelines.
-- **Quick Exploration**: Pre-configured question options allowing immediate, one-click demonstration of RAG capabilities.
-- **Free-Form Document Q&A**: Natural language question processing constrained to the active document context.
-- **Interactive Section Citations**: Clickable inline citation badges that smoothly scroll to and highlight the corresponding paragraph in the document viewer.
-- **RAG Transparency**: Collapsible retrieval inspection panel displaying retrieved text chunks and relevance scores for technical visitors.
+- **Split-Pane Workspace**: Dual-panel layout featuring a conversational AI interface on one side and a multi-document viewer on the other.
+- **Global Multi-Document Search**: All enterprise documents (Employee Handbook, IT Security Policy, Travel & Expense Guidelines, Remote Work Policy) indexed simultaneously without requiring single-document selection.
+- **Hybrid RAG Search Engine**: Combination of lexical token matching (BM25 with character offsets) and semantic vector search (cosine embeddings), fused via Reciprocal Rank Fusion (RRF).
+- **Quick Exploration**: Pre-configured question options allowing immediate, one-click demonstration of hybrid RAG capabilities.
+- **Free-Form Repository Q&A**: Natural language question processing constrained strictly to the enterprise document repository.
+- **Interactive Dual-Level Citations**: Clickable inline citation badges `[DocName - Section X.Y]` that load the referenced document, auto-scroll, and highlight exact matched tokens and chunk boundaries.
+- **RAG Transparency**: Collapsible retrieval inspection panel displaying lexical ranks, vector scores, and RRF fusion results for technical visitors.
 - **Graceful Out-of-Scope Handling**: Informative refusal messages when queries fall outside the scope of company documentation.
 - **Multi-Turn Context Awareness**: Preservation of short-term conversation context for natural follow-up questions.
 - **Seamless Responsiveness**: Automatic layout adaptation from split-pane on desktop to a state-driven tabbed UI on mobile.

@@ -2,27 +2,26 @@
 
 ## 1. System Overview
 
-The **Knowledge Base Q&A** platform (`knowledge.availlogic.com`) is a Retrieval-Augmented Generation (RAG) web application demonstrating 100% grounded Q&A over enterprise policy documents. The platform operates on a split-pane interactive workspace pairing conversational AI with a synchronous document viewer.
+The **Knowledge Base Q&A** platform (`knowledge.availlogic.com`) is a Multi-Document Hybrid Retrieval-Augmented Generation (Hybrid RAG) web application demonstrating 100% grounded Q&A over enterprise policy document repositories. The platform operates on a split-pane interactive workspace pairing a conversational AI interface with a multi-document viewer supporting dual-level position highlighting.
 
 The architecture is divided into two primary tiers:
-1. **Frontend Tier (Vite + React 18 + TypeScript)**: A single-page application (SPA) hosted on Cloudflare Pages. It maintains active document state, executes client-side keyword retrieval over structured document datasets (`chunks.ts`), manages user interaction, and provides synchronous smooth-scrolling cross-referencing upon citation clicks.
-2. **Serverless Edge Backend Tier (Cloudflare Pages Functions)**: A lightweight, stateless edge API function (`/api/ask.ts`) protected by an IP-based rate-limiting middleware (`_middleware.ts`) using Cloudflare KV (`RATE_LIMIT_KV`). It receives retrieved document context and query history, communicates securely with the Anthropic Claude 3.5 Sonnet API, and enforces strict grounded response validation.
+1. **Frontend Tier (Vite + React 18 + TypeScript)**: A single-page application (SPA) hosted on Cloudflare Pages. It indexes all enterprise documents simultaneously, provides optional document scope filtering, renders dual-level highlights (yellow token-level for lexical matches and amber chunk-level for vector matches), and manages real-time workspace interaction.
+2. **Serverless Edge Backend Tier (Cloudflare Pages Functions)**: A stateless edge API function (`/api/ask.ts`) protected by an IP-based rate-limiting middleware (`_middleware.ts`) using Cloudflare KV (`RATE_LIMIT_KV`). It coordinates **Hybrid Search Fusion** combining lexical token matching (BM25 with character offsets) and semantic vector matching (cosine embeddings), merges ranks via Reciprocal Rank Fusion (RRF), communicates securely with Anthropic Claude 3.5 Sonnet, and returns grounded answers with precise document & section citations.
 
 ---
 
 ## 2. Core Design Principles & Technical Trade-offs
 
 ### 2.1 Design Principles
-- **Strict Grounding**: Restrict AI answers exclusively to active document text chunks to eliminate hallucinations.
-- **In-Memory Speed & Zero DB Overhead**: Store pre-chunked policy datasets directly in client memory to enable instant keyword matching without external database latency or infrastructure costs.
-- **Interactive Attribution**: Guarantee synchronous section scrolling and amber visual highlighting whenever citation badges `[Section X.Y]` are clicked.
-- **Responsive Adaptability**: Dynamically adjust layout from a 45/55 split-pane workspace on desktop to a state-driven tabbed interface ("Ask" vs "Document") on mobile screens (<768px).
+- **Global Multi-Document Scope**: All documents are indexed and queried by default without restricting users to an artificial single-document context.
+- **Hybrid Search Fusion (Lexical + Vector)**: Combine BM25 tokenized keyword search (for exact terms, numbers, and offset tracking) with dense vector embeddings (for semantic intent), merged using Reciprocal Rank Fusion (RRF).
+- **Dual-Level Position Highlighting**: Guarantee exact visual positioning on citation click (yellow underline for exact token offsets, amber block background for chunk boundaries).
 - **Security & Secret Isolation**: Ensure the LLM API key (`LLM_API_KEY`) is stored exclusively in serverless edge environment variables and never exposed to client bundles.
 
 ### 2.2 Key Architectural Trade-offs
-- **Hybrid RAG: Client Keyword Match + Serverless VectorDB Semantic Search (RRF Fusion)**:
-  - *Decision*: Combine client-side tokenized n-gram keyword retrieval (`chunkRetrieval.ts`) with edge-side vector embedding semantic search (`/api/vectorSearch.ts` using Cloudflare Vectorize / Workers AI or Qdrant Cloud), fused together via Reciprocal Rank Fusion (RRF) in `hybridFusion.ts`.
-  - *Rationale*: Eliminates zero-retrieval edge cases (such as generic queries `"what is this document about?"`) while maintaining sub-second latency and exact keyword precision for specific numbers/codes. Automatically falls back to pure keyword search if VectorDB bindings/keys are absent.
+- **Hybrid RAG: Lexical Token Match + Edge Vector Embedding Search (RRF Fusion)**:
+  - *Decision*: Combine tokenized inverted index search (`lexicalSearch.ts`) with vector embedding semantic search (`/api/vectorSearch.ts`), fused via Reciprocal Rank Fusion (`rrfFusion.ts`).
+  - *Rationale*: Eliminates zero-retrieval edge cases while maintaining exact keyword precision for numbers/codes. Returns exact token character offsets (`start_offset`, `end_offset`) for lexical matches alongside chunk IDs for vector matches.
 
 ---
 
@@ -32,19 +31,16 @@ The architecture is divided into two primary tiers:
 flowchart TD
     subgraph Client ["Client Browser (React 18 SPA)"]
         UI["User Interface (Split-Pane / Tabbed Mobile)"]
-        Selector["Multi-Document Selector"]
-        RetrievalEngine["Client Keyword Retrieval Engine (chunkRetrieval.ts)"]
-        DocData["In-Memory Document Datasets (chunks.ts)"]
+        DocLibrary["Global Document Library Indexer"]
         UIState["UI State & Telemetry Drawer"]
     end
 
     subgraph Edge ["Cloudflare Pages Edge Runtime"]
         Middleware["Rate Limit Middleware (_middleware.ts)"]
         AskEndpoint["API Endpoint (/api/ask.ts)"]
-        VectorSearch["Edge Vector Search (/api/vectorSearch.ts)"]
-        WorkersAI["Workers AI Embedding Generator (@cf/baai/bge-small-en-v1.5)"]
-        VectorDB["Cloudflare Vectorize / Qdrant Cloud"]
-        RRFFusion["Reciprocal Rank Fusion Engine (hybridFusion.ts)"]
+        LexicalEngine["Lexical BM25 Engine (Token Offsets)"]
+        VectorSearch["Edge Vector Search (Embeddings)"]
+        RRFFusion["Reciprocal Rank Fusion Engine (RRF)"]
         KV["Cloudflare KV (RATE_LIMIT_KV)"]
     end
 
@@ -52,21 +48,17 @@ flowchart TD
         ClaudeAPI["Anthropic Messages API (Claude 3.5 Sonnet)"]
     end
 
-    UI -->|1. User Query & Active Doc| Selector
-    Selector -->|2. Branch 1: Keyword Search| RetrievalEngine
-    RetrievalEngine -->|3. Top Keyword Chunks| UIState
-    UIState -->|4. POST /api/ask with Query & Keyword Candidates| Middleware
-    
-    Middleware -->|5. Rate Limit Check| KV
-    Middleware -->|6. Forward to /api/ask| AskEndpoint
-    AskEndpoint -->|7. Branch 2: Vector Search| VectorSearch
-    VectorSearch -->|8. Generate Query Embedding| WorkersAI
-    VectorSearch -->|9. Query Nearest Vectors| VectorDB
-    VectorSearch -->|10. Top Vector Chunks| AskEndpoint
-    AskEndpoint -->|11. Fuse Keyword & Vector Ranks| RRFFusion
-    RRFFusion -->|12. Top-5 Hybrid Context Chunks| ClaudeAPI
-    ClaudeAPI -->|13. Grounded Answer & Citations| AskEndpoint
-    AskEndpoint -->|14. Return Answer & Hybrid Telemetry| UIState
+    UI -->|1. User Query & Scope Filter| DocLibrary
+    DocLibrary -->|2. POST /api/ask with Query & Repository Metadata| Middleware
+    Middleware -->|3. Rate Limit Check| KV
+    Middleware -->|4. Forward to /api/ask| AskEndpoint
+    AskEndpoint -->|5a. Lexical Token Index Search| LexicalEngine
+    AskEndpoint -->|5b. Semantic Vector Search| VectorSearch
+    LexicalEngine -->|6a. Token Offsets & Lexical Scores| RRFFusion
+    VectorSearch -->|6b. Chunk IDs & Vector Scores| RRFFusion
+    RRFFusion -->|7. Top-K Hybrid Context Chunks| ClaudeAPI
+    ClaudeAPI -->|8. Grounded Answer & Citations| AskEndpoint
+    AskEndpoint -->|9. Return Answer, Citations & Dual Highlights| UIState
 ```
 
 ---
@@ -223,20 +215,42 @@ sequenceDiagram
   - Node.js 20.x runtime environment.
   - Build command: `npm run build` (Vite output target: `dist`).
   - Functions directory: `functions/`.
-- **Wrangler Configuration (`wrangler.toml`)**:
-  ```toml
-  name = "demo-knowledge"
-  pages_build_output_dir = "dist"
-  
-  [vars]
-  LLM_BASE_URL = "https://api.anthropic.com/v1/messages"
-  LLM_MODEL_NAME = "claude-3-5-sonnet-20241022"
-  RATE_LIMIT_MAX = "20"
-  
-  [[kv_namespaces]]
-  binding = "RATE_LIMIT_KV"
-  id = "RATE_LIMIT_KV_NAMESPACE_ID"
-  ```
+- **Cloudflare Vectorize & Edge Vector DB Setup**:
+  1. **Index Provisioning**:
+     ```bash
+     npx wrangler vectorize create demo-knowledge-vectors --dimensions=384 --metric=cosine
+     ```
+  2. **Multi-Document Embedding Upsert**:
+     Generate 384-dimensional vector embeddings via Workers AI (`@cf/baai/bge-small-en-v1.5` or configurable `EMBEDDING_MODEL_NAME`) for chunks across all 4 enterprise documents (*handbook*, *it-security*, *travel-expense*, *remote-work*) and format as `vectors.ndjson`:
+     ```json
+     {"id": "chunk-handbook-3.1-1", "values": [...], "metadata": {"documentId": "handbook", "documentTitle": "TechCorp Employee Handbook 2026", "sectionId": "3.1", "sectionTitle": "Annual Leave", "text": "..."}}
+     ```
+     Insert vectors using Wrangler CLI:
+     ```bash
+     npx wrangler vectorize insert demo-knowledge-vectors --file=./vectors.ndjson
+     ```
+  3. **Pages Function Environment Binding (`wrangler.toml`)**:
+     ```toml
+     name = "demo-knowledge"
+     pages_build_output_dir = "dist"
+
+     [vars]
+     LLM_BASE_URL = "https://api.minimaxi.com/anthropic/v1/messages"
+     LLM_MODEL_NAME = "MiniMax-M3"
+     EMBEDDING_MODEL_NAME = "@cf/baai/bge-small-en-v1.5"
+     RATE_LIMIT_MAX = "10"
+
+     [ai]
+     binding = "AI"
+
+     [[vectorize]]
+     binding = "VECTORIZE_INDEX"
+     index_name = "demo-knowledge-vectors"
+
+     [[kv_namespaces]]
+     binding = "RATE_LIMIT_KV"
+     id = "8d5398f33a804ef49ca493b7035b2de4"
+     ```
 
 ---
 

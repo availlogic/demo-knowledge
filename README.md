@@ -1,6 +1,6 @@
 # Knowledge Base Q&A Platform (`knowledge.availlogic.com`)
 
-An interactive Retrieval-Augmented Generation (RAG) web application demonstrating 100% grounded Q&A over enterprise policy documentation with synchronous section citations, auto-scrolling, and amber visual highlighting.
+An interactive Multi-Document Hybrid Retrieval-Augmented Generation (Hybrid RAG) web application demonstrating 100% grounded Q&A over enterprise policy document repositories with synchronous document citations, dual-level position highlighting (amber chunk block + yellow exact token match), and auto-scrolling.
 
 ---
 
@@ -8,7 +8,7 @@ An interactive Retrieval-Augmented Generation (RAG) web application demonstratin
 
 Enterprise HR, IT, and compliance teams spend significant time answering repetitive policy inquiries. Standard ungrounded AI models risk hallucinations, introducing compliance liability.
 
-The **Knowledge Base Q&A** platform serves as a live, interactive proof-of-capability for AvailLogic's custom enterprise RAG solutions. Operating over curated datasets (*TechCorp Employee Handbook 2026*, *IT Security & Data Handling Policy*, and *Travel & Expense Guidelines*), the platform guarantees strict grounding, eliminates hallucinations, provides synchronous section citations, and exposes transparent RAG retrieval telemetry.
+The **Knowledge Base Q&A** platform serves as a live, interactive proof-of-capability for AvailLogic's custom enterprise RAG solutions. Operating over a multi-document enterprise repository (*TechCorp Employee Handbook 2026*, *IT Security & Data Handling Policy*, *Travel & Expense Guidelines*, and *Remote Work Policy*), the platform eliminates artificial single-document context restrictions, queries across all documents simultaneously using Hybrid Search (Lexical Token Matching + Semantic Vector Matching fused via Reciprocal Rank Fusion), provides synchronous citations, and exposes transparent RAG retrieval telemetry.
 
 ---
 
@@ -16,8 +16,8 @@ The **Knowledge Base Q&A** platform serves as a live, interactive proof-of-capab
 
 The system follows a two-tier decoupled architecture:
 
-- **Frontend Tier (React 18 + TypeScript + Vite + Tailwind CSS)**: Single-page application maintaining active document state, executing client-side tokenized n-gram keyword retrieval (`src/utils/chunkRetrieval.ts`), managing dual-pane desktop / tabbed mobile layouts, and executing smooth auto-scroll citation navigation (`scrollIntoView`).
-- **Serverless Edge Backend Tier (Cloudflare Pages Functions)**: Edge API endpoints (`/functions/api/ask.ts` & `/functions/api/vectorSearch.ts`) protected by IP-based rate limiting middleware (`_middleware.ts`) using Cloudflare Key-Value (`RATE_LIMIT_KV`). Fuses keyword candidates with Cloudflare Vectorize / Qdrant Cloud semantic vector candidates via Reciprocal Rank Fusion (RRF in `src/utils/hybridFusion.ts`), communicating securely with Anthropic Claude 3.5 Sonnet Messages API.
+- **Frontend Tier (React 18 + TypeScript + Vite + Tailwind CSS)**: Single-page application indexing all enterprise documents, supporting optional scope filtering, rendering dual-level position highlights (amber chunk blocks and yellow token matches), managing dual-pane desktop / tabbed mobile layouts, and executing smooth auto-scroll citation navigation (`scrollIntoView`).
+- **Serverless Edge Backend Tier (Cloudflare Pages Functions)**: Edge API endpoints (`/functions/api/ask.ts` & `/functions/api/vectorSearch.ts`) protected by IP-based rate limiting middleware (`_middleware.ts`) using Cloudflare Key-Value (`RATE_LIMIT_KV`). Fuses lexical token candidates (with character start/end offsets) with semantic vector embeddings via Reciprocal Rank Fusion (RRF in `src/utils/hybridFusion.ts`), communicating securely with Anthropic Claude 3.5 Sonnet Messages API.
 
 ```
 demo-knowledge/
@@ -29,9 +29,9 @@ demo-knowledge/
 │       └── vectorSearch.ts   # Edge vector search endpoint
 ├── src/
 │   ├── components/           # React UI components (Topbar, ChatPanel, DocumentViewer, RAGPanel, etc.)
-│   ├── data/                 # Datasets (handbook.ts, itSecurityPolicy.ts, travelPolicy.ts, chunks.ts)
+│   ├── data/                 # Datasets (handbook.ts, itSecurityPolicy.ts, travelPolicy.ts, remoteWorkPolicy.ts, chunks.ts)
 │   ├── types/                # TypeScript interface definitions
-│   └── utils/                # In-memory retrieval engine, RRF fusion, and API wrapper
+│   └── utils/                # Lexical token indexer, vector search client, RRF fusion, and API wrapper
 ├── tests/
 │   ├── unit/                 # Vitest unit test suites
 │   ├── functional/           # React component test suites
@@ -45,11 +45,11 @@ demo-knowledge/
 
 ## 3. Design Principles
 
-- **Strict Grounding**: Restrict AI responses strictly to provided document chunks.
-- **Interactive Attribution**: Synchronous section scrolling and 4-second amber highlight (`#FEF3C7`) upon citation click.
-- **Hybrid RAG Precision & Speed**: Dual-branch retrieval pairing client tokenized keyword match with serverless VectorDB semantic search, fused via Reciprocal Rank Fusion (RRF).
+- **Global Multi-Document Scope**: Query across all indexed enterprise documents by default without forcing a "current document" selection.
+- **Hybrid RAG Search Precision**: Combine BM25 tokenized keyword search (with exact character offsets) and semantic vector search (cosine embeddings), fused via Reciprocal Rank Fusion (RRF).
+- **Dual-Level Attribution & Highlighting**: Synchronous section scrolling with amber block highlight (`#FEF3C7`) for chunk boundaries and yellow highlight (`#FEF08A`) with bold text for exact matched terms.
 - **Secret Isolation**: `LLM_API_KEY` credential strictly isolated server-side.
-- **Responsive Adaptability**: Dual-pane split layout on desktop (>=1024px) to segmented tabbed interface ("Ask" vs "Document") on mobile (<768px).
+- **Responsive Adaptability**: Dual-pane split layout on desktop (>=1024px) to segmented tabbed interface ("Ask" vs "Document Source") on mobile (<768px).
 
 ---
 
@@ -111,6 +111,102 @@ Starts local Vite dev server at `http://localhost:5173`. Local Q&A requests to `
 npx wrangler pages deploy dist --project-name=demo-knowledge
 npx wrangler pages secret put LLM_API_KEY --project-name=demo-knowledge
 ```
+
+### Complete Cloudflare Vectorize Setup & Multi-Document Indexing Deployment
+
+Follow these 5 steps to create, populate, and bind Cloudflare Vectorize vector database for Edge vector search across multi-document datasets:
+
+#### Step 1: Create the Vectorize Index
+Create a Vectorize index configured for `@cf/baai/bge-small-en-v1.5` (384 dimensions, Cosine distance metric):
+```bash
+npx wrangler vectorize create demo-knowledge-vectors --dimensions=384 --metric=cosine
+```
+
+#### Step 2: Configure Environment Bindings in `wrangler.toml`
+Ensure `wrangler.toml` includes Workers AI and Vectorize bindings:
+```toml
+[vars]
+LLM_BASE_URL = "https://api.minimaxi.com/anthropic/v1/messages"
+LLM_MODEL_NAME = "MiniMax-M3"
+EMBEDDING_MODEL_NAME = "@cf/baai/bge-small-en-v1.5"
+RATE_LIMIT_MAX = "10"
+
+[ai]
+binding = "AI"
+
+[[vectorize]]
+binding = "VECTORIZE_INDEX"
+index_name = "demo-knowledge-vectors"
+```
+
+#### Step 3: Generate Multi-Document Vector Embeddings & Upsert
+Format document chunks into NDJSON format (`vectors.ndjson`) including chunk metadata (`documentId`, `documentTitle`, `sectionId`, `sectionTitle`, `text`):
+```json
+{"id": "chunk-handbook-3.1-1", "values": [0.012, -0.045, 0.089, "...384 dims"], "metadata": {"documentId": "handbook", "documentTitle": "TechCorp Employee Handbook 2026", "sectionId": "3.1", "sectionTitle": "Annual Leave", "text": "All full-time employees receive 25 days of paid annual leave..."}}
+{"id": "chunk-remote-6.2-1", "values": [-0.034, 0.019, 0.077, "...384 dims"], "metadata": {"documentId": "remote-work", "documentTitle": "Remote & Hybrid Work Guidelines 2026", "sectionId": "6.2", "sectionTitle": "Home Office Equipment Allowance", "text": "TechCorp provides a one-time home office setup allowance of £500..."}}
+```
+Upsert vector embeddings into Cloudflare Vectorize using Wrangler CLI:
+```bash
+npx wrangler vectorize insert demo-knowledge-vectors --file=./vectors.ndjson
+```
+
+#### Step 4: Bind Vectorize & Workers AI in Cloudflare Dashboard
+1. Go to **Cloudflare Dashboard > Workers & Pages > Pages > demo-knowledge > Settings > Functions**.
+2. Under **Vectorize Index Bindings**, click **Add binding**:
+   - Variable name: `VECTORIZE_INDEX`
+   - Vectorize index: `demo-knowledge-vectors`
+3. Under **Workers AI Bindings**, click **Add binding**:
+   - Variable name: `AI`
+
+#### Step 5: Verify Deployment
+Run Vectorize query verification via Wrangler CLI:
+```bash
+npx wrangler vectorize get demo-knowledge-vectors
+```
+
+### How to Purge, Regenerate & Re-Import Vector Embeddings
+
+When document chunks or policies are updated, follow this 3-step workflow to clear the remote Cloudflare Vectorize index, regenerate the local `vectors.ndjson` dataset, and re-import vectors:
+
+#### 1. Purge & Re-Create Remote Vectorize Index (Wrangler CLI)
+ToDelete and recreate the remote Cloudflare Vectorize index:
+```bash
+# Delete existing Vectorize index
+npx wrangler vectorize delete demo-knowledge-vectors
+
+# Re-create fresh Vectorize index (384 dimensions for bge-small-en-v1.5)
+npx wrangler vectorize create demo-knowledge-vectors --dimensions=384 --metric=cosine
+```
+
+#### 2. Regenerate Local `vectors.ndjson` Embeddings
+Generate updated 384-dimensional vector embeddings for all chunks across multi-document datasets:
+```bash
+# Option A: With Cloudflare Workers AI credentials
+export CLOUDFLARE_ACCOUNT_ID="your-account-id"
+export CLOUDFLARE_API_TOKEN="your-api-token"
+npm run generate:vectors
+
+# Option B: With OpenAI API key
+export OPENAI_API_KEY="sk-..."
+npm run generate:vectors
+
+# Option C: Offline mock vector generation
+npm run generate:vectors
+```
+The output file will be written to `./dist/vectors.ndjson`.
+
+#### 3. Re-Import NDJSON Vectors into Cloudflare Vectorize
+Insert vectors into Cloudflare Vectorize index via Wrangler CLI:
+```bash
+npx wrangler vectorize insert demo-knowledge-vectors --file=./dist/vectors.ndjson
+```
+
+### Environment Variables (`wrangler.toml` / Cloudflare Dashboard)
+- `LLM_API_KEY`: API Key for LLM Gateway / Anthropic / MiniMax service.
+- `LLM_BASE_URL`: Endpoint URL (default: `https://api.minimaxi.com/anthropic/v1/messages`).
+- `LLM_MODEL_NAME`: LLM model identifier (default: `MiniMax-M3`).
+- `EMBEDDING_MODEL_NAME`: Cloudflare Workers AI embedding model identifier (default: `@cf/baai/bge-small-en-v1.5`).
+- `RATE_LIMIT_MAX`: Hourly request rate limit per IP (default: `10`).
 
 ---
 

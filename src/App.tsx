@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { MessageSquare, FileText, ArrowLeft } from 'lucide-react';
-import { ChatMessage, RetrievedChunkInfo, Document } from './types';
+import { ChatMessage, RetrievedChunkInfo, Document, Citation, TokenOffset } from './types';
 import { documentsRegistry } from './data/documents';
 import { retrieveRelevantChunks } from './utils/chunkRetrieval';
 import { sendAskQuery, RateLimitError } from './utils/api';
@@ -13,13 +13,15 @@ import { BottomCTA } from './components/BottomCTA';
 import { HelpModal } from './components/HelpModal';
 
 export function App() {
-  const [activeDocumentId, setActiveDocumentId] = useState<string>('handbook');
+  const [activeDocumentId, setActiveDocumentId] = useState<string>('all');
+  const [activeViewingDocId, setActiveViewingDocId] = useState<string>('handbook');
   const [activeTab, setActiveTab] = useState<'ask' | 'document'>('ask');
   const [isBannerVisible, setIsBannerVisible] = useState<boolean>(true);
   const [isHelpModalOpen, setIsHelpModalOpen] = useState<boolean>(false);
   const [isLoading, setIsLoading] = useState<boolean>(false);
   const [isRateLimited, setIsRateLimited] = useState<boolean>(false);
   const [highlightedSectionId, setHighlightedSectionId] = useState<string | null>(null);
+  const [activeTokenOffsets, setActiveTokenOffsets] = useState<TokenOffset[]>([]);
 
   // Conversation history state
   const [messages, setMessages] = useState<ChatMessage[]>([
@@ -27,7 +29,7 @@ export function App() {
       id: 'welcome-1',
       role: 'assistant',
       content:
-        'Welcome! I am the AvailLogic Enterprise Knowledge Assistant. Ask me any question regarding TechCorp policies, annual leave, expense limits, or IT security rules.',
+        'Welcome! I am the AvailLogic Enterprise Knowledge Assistant. Ask me any question across our enterprise document library (Employee Handbook, IT Security Policy, Travel & Expense Guidelines, and Remote Work Policy). Every answer uses Hybrid Search (lexical token matching + semantic vector matching) with precise citations.',
       timestamp: Date.now(),
     },
   ]);
@@ -36,23 +38,38 @@ export function App() {
   const [lastQuery, setLastQuery] = useState<string>('');
   const [retrievedChunks, setRetrievedChunks] = useState<RetrievedChunkInfo[]>([]);
   const [citedSections, setCitedSections] = useState<string[]>([]);
+  const [citations, setCitations] = useState<Citation[]>([]);
 
-  // Get active document object
+  // Get active viewing document object
   const currentDocument: Document =
-    documentsRegistry[activeDocumentId] || documentsRegistry['handbook'];
+    documentsRegistry[activeViewingDocId] || documentsRegistry[activeDocumentId] || documentsRegistry['handbook'];
 
   // Document Switch Handler
   const handleSelectDocument = (docId: string) => {
     setActiveDocumentId(docId);
+    if (docId !== 'all' && documentsRegistry[docId]) {
+      setActiveViewingDocId(docId);
+    }
     setHighlightedSectionId(null);
+    setActiveTokenOffsets([]);
     setRetrievedChunks([]);
     setCitedSections([]);
+    setCitations([]);
     setLastQuery('');
   };
 
   // Citation Click Handler
-  const handleCitationClick = (sectionId: string) => {
+  const handleCitationClick = (sectionId: string, citation?: Citation) => {
+    if (citation) {
+      if (citation.documentId && documentsRegistry[citation.documentId]) {
+        setActiveViewingDocId(citation.documentId);
+      }
+      if (citation.tokenOffsets) {
+        setActiveTokenOffsets(citation.tokenOffsets);
+      }
+    }
     setHighlightedSectionId(sectionId);
+
     // On mobile (<768px), automatically switch tab to "Document"
     if (window.innerWidth < 768) {
       setActiveTab('document');
@@ -80,7 +97,7 @@ export function App() {
     setLastQuery(queryText);
 
     try {
-      // Step 1: Execute client-side retrieval over active document chunks
+      // Step 1: Execute client-side retrieval over active document chunks (global if 'all')
       const matchedChunks = retrieveRelevantChunks(queryText, activeDocumentId, {
         limit: 5,
         minScoreThreshold: 0.1,
@@ -95,6 +112,7 @@ export function App() {
       // Step 3: Dispatch API call
       const response = await sendAskQuery({
         question: queryText,
+        selectedDocId: activeDocumentId,
         documentId: activeDocumentId,
         relevantChunks: matchedChunks,
         conversationHistory: historyTurns,
@@ -109,15 +127,20 @@ export function App() {
           role: 'assistant',
           content: response.answer,
           citedSections: response.citedSections,
+          citations: response.citations,
           timestamp: Date.now(),
         },
       ]);
 
       setCitedSections(response.citedSections || []);
+      setCitations(response.citations || []);
       setRetrievedChunks(response.retrievedChunks || []);
 
-      // If cited sections exist, auto scroll to primary section
-      if (response.citedSections && response.citedSections.length > 0) {
+      // If citations exist, auto scroll to primary citation
+      if (response.citations && response.citations.length > 0) {
+        const primary = response.citations[0];
+        handleCitationClick(primary.sectionId, primary);
+      } else if (response.citedSections && response.citedSections.length > 0) {
         handleCitationClick(response.citedSections[0]);
       }
     } catch (error) {
@@ -173,7 +196,7 @@ export function App() {
           }`}
         >
           <FileText className="w-4 h-4" />
-          <span>Document Viewer</span>
+          <span>Document Source</span>
         </button>
       </div>
 
@@ -216,6 +239,7 @@ export function App() {
             document={currentDocument}
             activeDocumentId={activeDocumentId}
             highlightedSectionId={highlightedSectionId}
+            activeTokenOffsets={activeTokenOffsets}
             onSelectDocument={handleSelectDocument}
           />
         </div>
@@ -226,6 +250,7 @@ export function App() {
         query={lastQuery}
         retrievedChunks={retrievedChunks}
         citedSections={citedSections}
+        citations={citations}
       />
 
       {/* Bottom Enterprise CTA Banner */}

@@ -57,32 +57,32 @@ This document specifies the functional test cases for the **Knowledge Base Q&A**
 
 ---
 
-## 3. Multi-Document Selector Dropdown (`FTC-SEL`)
+## 3. Multi-Document Search Scope & Tag Filtering (`FTC-SEL`)
 
-### FTC-SEL-01: Default Document State
-- **Feature Name**: Multi-Document Selector Component
+### FTC-SEL-01: Default Global Document Scope
+- **Feature Name**: Multi-Document Scope Component
 - **Test Case ID**: `FTC-SEL-01`
 - **Preconditions**: Application initial launch.
 - **Steps**:
-  1. Locate the document selector dropdown above the Document Viewer panel.
-  2. Inspect the currently selected option.
+  1. Locate the document scope bar above the Document Viewer / Chat workspace.
+  2. Inspect the currently active scope tag.
 - **Expected Result**:
-  - Default selection is *"TechCorp Employee Handbook 2026"* (`documentId = "handbook"`).
-  - Document Viewer renders Handbook cover page and Table of Contents (Chapters 1 to 9).
+  - Default selection is *"All Documents"* (`selectedDocId = null`).
+  - Search queries execute across all indexed enterprise documents (Handbook, IT Security, Travel & Expense, Remote Work).
+  - Document Viewer renders a document switcher tab bar allowing manual browsing across all indexed documents.
 - **Priority**: Critical
 
-### FTC-SEL-02: Switch Active Document Context
-- **Feature Name**: Multi-Document Selector Component
+### FTC-SEL-02: Filter Active Document Search Scope
+- **Feature Name**: Multi-Document Scope Component
 - **Test Case ID**: `FTC-SEL-02`
-- **Preconditions**: Application loaded with default handbook selected.
+- **Preconditions**: Application loaded with default global scope selected.
 - **Steps**:
-  1. Click the Document Selector dropdown menu.
-  2. Select *"IT Security & Data Handling Policy"* (`documentId = "it-security"`).
+  1. Click the *"IT Security Policy"* scope tag button.
+  2. Submit a free-form question.
 - **Expected Result**:
-  - Active document state updates to `"it-security"`.
-  - Document Viewer cross-fades content to render IT Security Policy text and updated TOC (Sections 1.1 to 4.1).
-  - Quick Question pills refresh to display IT Security relevant prompts.
-  - In-memory retrieval scope updates to query `itSecurityPolicy.ts` dataset.
+  - Active scope filter updates to `"doc-it-policy"`.
+  - Retrieval engine restricts search context exclusively to the IT Security Policy document.
+  - Clicking *"All Documents"* restores global repository search scope.
 - **Priority**: Critical
 
 ---

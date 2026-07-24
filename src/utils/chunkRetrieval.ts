@@ -1,4 +1,4 @@
-import { Chunk } from '../types';
+import { Chunk, TokenOffset } from '../types';
 import { allChunks } from '../data/chunks';
 
 export interface RetrievalOptions {
@@ -33,13 +33,40 @@ function tokenize(text: string): string[] {
 }
 
 /**
+ * Calculates character start and end offsets for matched terms in chunk text.
+ */
+function findTokenOffsets(queryTokens: string[], text: string): TokenOffset[] {
+  const offsets: TokenOffset[] = [];
+  const lowerText = text.toLowerCase();
+
+  for (const token of queryTokens) {
+    if (!token || token.length < 2) continue;
+    const regex = new RegExp(`\\b${token}\\b`, 'gi');
+    let match: RegExpExecArray | null;
+
+    while ((match = regex.exec(lowerText)) !== null) {
+      const start = match.index;
+      const end = start + match[0].length;
+      const originalTerm = text.slice(start, end);
+
+      // Avoid exact duplicates
+      if (!offsets.some((o) => o.start === start && o.end === end)) {
+        offsets.push({ term: originalTerm, start, end });
+      }
+    }
+  }
+
+  return offsets.sort((a, b) => a.start - b.start);
+}
+
+/**
  * Calculates a match score between query tokens and chunk text/keywords.
  */
-function calculateScore(queryTokens: string[], chunk: Chunk): number {
-  if (queryTokens.length === 0) return 0;
+function calculateScore(queryTokens: string[], chunk: Chunk): { score: number; offsets: TokenOffset[] } {
+  if (queryTokens.length === 0) return { score: 0, offsets: [] };
 
-  const chunkTextLower = chunk.text.toLowerCase();
-  const chunkTitleLower = chunk.sectionTitle.toLowerCase();
+  const chunkTextLower = (chunk.text || '').toLowerCase();
+  const chunkTitleLower = (chunk.sectionTitle || '').toLowerCase();
   const keywords = Array.isArray(chunk.keywords) ? chunk.keywords : [];
 
   let matches = 0;
@@ -50,7 +77,7 @@ function calculateScore(queryTokens: string[], chunk: Chunk): number {
 
     // Check keywords (highest weight)
     for (const kw of keywords) {
-      if (kw.toLowerCase().includes(token)) {
+      if (kw && kw.toLowerCase().includes(token)) {
         matches += 1.5;
         matchedInToken = true;
         break;
@@ -69,7 +96,10 @@ function calculateScore(queryTokens: string[], chunk: Chunk): number {
     }
   }
 
-  return Math.min(1.0, matches / Math.max(1, queryTokens.length));
+  const score = Math.min(1.0, matches / Math.max(1, queryTokens.length));
+  const offsets = findTokenOffsets(queryTokens, chunk.text || '');
+
+  return { score, offsets };
 }
 
 /**
@@ -77,14 +107,18 @@ function calculateScore(queryTokens: string[], chunk: Chunk): number {
  */
 export function retrieveRelevantChunks(
   query: string,
-  documentId: string,
+  documentId?: string | null,
   options?: RetrievalOptions
 ): Chunk[] {
   const limit = options?.limit ?? 5;
   const minScoreThreshold = options?.minScoreThreshold ?? 0.1;
 
-  // Scope to active document
-  const scopedChunks = allChunks.filter((c) => c.documentId === documentId);
+  // Filter chunks: if documentId is null, undefined, 'all', or empty, query ALL chunks
+  const isGlobal = !documentId || documentId === 'all';
+  const scopedChunks = isGlobal
+    ? allChunks
+    : allChunks.filter((c) => c.documentId === documentId);
+
   const queryTokens = tokenize(query);
 
   if (queryTokens.length === 0) {
@@ -92,8 +126,14 @@ export function retrieveRelevantChunks(
   }
 
   const scored = scopedChunks.map((chunk) => {
-    const score = calculateScore(queryTokens, chunk);
-    return { chunk, score };
+    const { score, offsets } = calculateScore(queryTokens, chunk);
+    return {
+      chunk: {
+        ...chunk,
+        tokenOffsets: offsets
+      },
+      score
+    };
   });
 
   // Sort descending by score

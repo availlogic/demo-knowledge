@@ -1,17 +1,54 @@
 import React from 'react';
-import { Section } from '../types';
+import { Section, TokenOffset } from '../types';
 
 interface DocumentSectionProps {
   section: Section;
   isHighlighted: boolean;
+  activeTokenOffsets?: TokenOffset[];
 }
 
 export const DocumentSection: React.FC<DocumentSectionProps> = ({
   section,
   isHighlighted,
+  activeTokenOffsets = [],
 }) => {
-  // Support element lookup by section ID (e.g. section-3.2 or section-3-2)
   const elementId = `section-${section.id}`;
+
+  // Helper function to render text with token-level yellow highlights
+  const renderHighlightedContent = () => {
+    if (!activeTokenOffsets || activeTokenOffsets.length === 0 || !isHighlighted) {
+      return section.content;
+    }
+
+    const text = section.content;
+    const sortedOffsets = [...activeTokenOffsets].sort((a, b) => a.start - b.start);
+    const elements: React.ReactNode[] = [];
+    let lastIndex = 0;
+
+    sortedOffsets.forEach((offset, idx) => {
+      // Add unhighlighted text before match
+      if (offset.start > lastIndex) {
+        elements.push(text.slice(lastIndex, offset.start));
+      }
+
+      // Add highlighted token
+      const termText = text.slice(offset.start, offset.end) || offset.term;
+      elements.push(
+        <mark key={`token-${idx}-${offset.start}`} className="token-highlighted">
+          {termText}
+        </mark>
+      );
+
+      lastIndex = Math.max(lastIndex, offset.end);
+    });
+
+    // Add remaining text
+    if (lastIndex < text.length) {
+      elements.push(text.slice(lastIndex));
+    }
+
+    return elements;
+  };
 
   return (
     <div
@@ -28,7 +65,7 @@ export const DocumentSection: React.FC<DocumentSectionProps> = ({
         <span>{section.title}</span>
       </h3>
       <p className="text-sm text-slate-700 leading-relaxed font-serif">
-        {section.content}
+        {renderHighlightedContent()}
       </p>
     </div>
   );

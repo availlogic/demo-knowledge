@@ -4,30 +4,28 @@ This document specifies the end-to-end (E2E) user journey scenarios for the **Kn
 
 ---
 
-## E2E-01: Quick Question Exploration Flow
+## E2E-01: Cross-Document Hybrid Question Exploration Flow
 
-- **Scenario Name**: Zero-Friction Quick Question Execution
+- **Scenario Name**: Multi-Document Hybrid RAG Execution & Dual-Level Highlighting
 - **Scenario ID**: `E2E-01`
-- **User Persona**: Sarah Jenkins (HR Director evaluating self-service policy assistant)
+- **User Persona**: Sarah Jenkins (HR Director evaluating enterprise knowledge assistant)
 - **Target Device**: Desktop Viewport (1280x800px)
 
 ### Flow Steps
 1. Visitor navigates to `https://knowledge.availlogic.com`.
-2. Workspace loads with split-pane layout: Left Chat Panel (45%) and Right Document Viewer (55%).
-3. Visitor locates the Quick Question pill buttons above the conversation feed.
-4. Visitor clicks quick question button: *"How many days of annual leave do I get?"*.
-5. Question is appended to chat feed as a user bubble (right-aligned, `#F1F5F9` background).
-6. Chat feed displays animated typing indicator (*"Searching documents..."*).
-7. Client retrieval engine queries in-memory `chunks.ts` and dispatches `POST /api/ask` payload.
-8. AI message renders with grounded answer: *"According to [Section 3.2], all full-time employees receive 25 days of paid annual leave per calendar year..."*.
-9. Citation badge `[Section 3.2]` renders in primary Indigo (`#4F46E5`).
-10. Right Document Viewer panel automatically executes smooth scroll (`scrollIntoView`) to center Section 3.2 heading.
-11. Section 3.2 paragraph background transitions to warm amber (`#FEF3C7`) with left border indicator (`#F59E0B`) for 4 seconds.
+2. Workspace loads with split-pane layout: Left Chat Panel (45%) and Right Multi-Document Viewer (55%). Default scope tag is *"All Documents"*.
+3. Visitor types query in search bar: *"What is annual leave entitlement and business lunch expense limit?"*.
+4. System executes Hybrid Search (Lexical Token Matching + Semantic Vector Matching) fused via RRF across all enterprise documents.
+5. AI message renders grounded answer: *"According to **[Handbook - Section 3.2]**, all full-time employees receive 25 days of annual leave. Meal limit for business lunch is £25 as specified in **[Expense Policy - Section 5.3]**."*.
+6. Citation badges `[Handbook - Section 3.2]` and `[Expense Policy - Section 5.3]` render inline.
+7. Visitor clicks `[Expense Policy - Section 5.3]`.
+8. Document Viewer automatically switches active view to "Expense Policy" and executes smooth scroll (`scrollIntoView`) to Section 5.3.
+9. Section 5.3 applies amber block highlight (`#FEF3C7`) for vector chunk boundary and yellow highlight (`#FEF08A`) with bold text on exact token match `"£25"`.
 
 ### Verification Criteria
-- [x] AI answer contains correct citation badge `[Section 3.2]`.
-- [x] Document Viewer auto-scrolls to Section 3.2 without user manual scrolling.
-- [x] Amber highlight animation activates on Section 3.2 paragraph.
+- [x] AI answer contains multi-document citations referencing distinct policy documents.
+- [x] Document Viewer switches active document and auto-scrolls to target section on citation click.
+- [x] Dual-level highlighting (amber chunk block + yellow token text) activates correctly.
 - [x] No page reload or full screen flicker occurs.
 
 ---
@@ -41,17 +39,17 @@ This document specifies the end-to-end (E2E) user journey scenarios for the **Kn
 
 ### Flow Steps
 1. Visitor clicks Chat Input field at bottom of Left Chat Panel.
-2. Visitor types free-form query: *"What is the daily meal expense limit on business trips?"* and hits `Enter`.
-3. System matches query against `travelPolicy.ts` / `handbook.ts` expense chunks (Section 5.3 / Section 3.1).
-4. System returns grounded response citing `[Section 5.3]` with bold figures: **GBP 25** lunch and **GBP 75** dinner.
-5. Document viewer scrolls to Section 5.3 with amber highlight.
+2. Visitor types free-form query: *"What is the password requirement and remote work allowance?"* and hits `Enter`.
+3. System matches query against `doc-it-policy` and `doc-remote-work` chunks via Hybrid Search.
+4. System returns grounded response citing `[IT Policy - Section 7.2]` and `[Remote Work - Section 6.2]`.
+5. Document viewer scrolls to cited sections with dual-level highlights.
 6. Visitor types an off-topic question: *"What is the current stock price of Apple?"* and hits `Enter`.
-7. Client retrieval engine calculates zero chunk matches above minimum relevance threshold (score < 0.35).
-8. Edge function returns polite refusal message: *"I couldn't find information about that in the company documentation. I can only answer questions based on official policy documents..."*.
+7. Hybrid retrieval engine calculates zero chunk matches above minimum relevance threshold.
+8. Edge function returns polite refusal message: *"I couldn't find information about that across the company document library. I can only answer questions based on official policy documents..."*.
 
 ### Verification Criteria
-- [x] Valid policy question yields grounded answer with bold figures and citation.
-- [x] Off-topic question returns polite refusal message with zero citations (`citedSections: []`).
+- [x] Valid policy question yields grounded answer citing multiple documents with bold figures.
+- [x] Off-topic question returns polite refusal message with zero citations (`citations: []`).
 - [x] System never hallucinates external financial or weather information.
 
 ---
@@ -65,38 +63,37 @@ This document specifies the end-to-end (E2E) user journey scenarios for the **Kn
 
 ### Flow Steps
 1. Mobile user lands on `knowledge.availlogic.com` on a 375px wide viewport.
-2. Interface displays top segmented tab bar: *"Ask"* tab (active) and *"Document"* tab.
+2. Interface displays top segmented tab bar: *"Ask"* tab (active) and *"Document Source"* tab.
 3. User types question: *"How do I report a security incident?"* and taps `Send`.
-4. AI message renders on *"Ask"* tab containing citation badge `[Section 7.4]`.
-5. User taps citation pill `[Section 7.4]` directly on touch screen.
-6. Interface automatically toggles active view state from *"Ask"* tab to *"Document"* tab.
-7. Mobile Document Viewer panel mounts, smoothly scrolls to Section 7.4, and applies amber highlight (`#FEF3C7`).
+4. AI message renders on *"Ask"* tab containing citation badge `[IT Policy - Section 7.4]`.
+5. User taps citation pill `[IT Policy - Section 7.4]` directly on touch screen.
+6. Interface automatically toggles active view state from *"Ask"* tab to *"Document Source"* tab.
+7. Mobile Document Viewer panel loads IT Security Policy document, smoothly scrolls to Section 7.4, and applies dual-level highlights.
 8. Floating navigation pill *"Back to Chat"* appears at top of Document tab view.
 9. User taps *"Back to Chat"* pill. View state returns instantly to *"Ask"* tab.
 
 ### Verification Criteria
 - [x] Tapping citation badge on mobile switches active tab view automatically.
-- [x] Document viewer scrolls directly to cited section on mobile viewport.
+- [x] Document viewer loads target document and scrolls directly to cited section on mobile viewport.
 - [x] Floating *"Back to Chat"* button allows instant 1-tap return to conversation feed.
 
 ---
 
-## E2E-04: Multi-Document Selector Navigation Flow
+## E2E-04: Multi-Document Scope Tag Filtering Flow
 
-- **Scenario Name**: Real-Time Multi-Document Context Switching
+- **Scenario Name**: Scope Tag Selection & Search Isolation
 - **Scenario ID**: `E2E-04`
 - **User Persona**: Compliance Officer auditing policy repositories
 - **Target Device**: Desktop Viewport (1280x800px)
 
 ### Flow Steps
-1. User views default workspace with *"TechCorp Employee Handbook 2026"* active.
-2. User clicks Document Selector dropdown menu above Document Viewer pane.
-3. User selects *"IT Security & Data Handling Policy"* (`documentId = "it-security"`).
-4. Document Viewer cross-fades content to display IT Security Policy title and TOC (Sections 1.1 to 4.1).
-5. Chat Panel Quick Question pills update to display security-focused prompts (*"What is the password length requirement?"*, *"How do I report a lost laptop?"*).
-6. User clicks quick question *"What is the password length requirement?"*.
-7. AI responds with grounded answer citing `[Section 2.1]` from IT Security Policy: minimum **14 characters** and **90-day rotation**.
-8. Document Viewer auto-scrolls to IT Security Section 2.1 and highlights text in amber.
+1. User views default workspace with *"All Documents"* tag selected.
+2. User clicks *"IT Security Policy"* scope tag on the document scope bar.
+3. Search scope indicator updates to display *"Filtered: IT Security Policy"*.
+4. User submits question *"What are the data classification rules?"*.
+5. Hybrid RAG search restricts retrieval exclusively to `doc-it-policy` chunks.
+6. AI responds with grounded answer citing `[IT Policy - Section 7.3]`.
+7. User clicks *"All Documents"* tag to reset scope back to global multi-document search.
 
 ### Verification Criteria
 - [x] Dropdown selection cleanly updates Document Viewer text and TOC.

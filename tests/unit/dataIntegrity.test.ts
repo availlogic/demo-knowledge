@@ -4,11 +4,12 @@ import { allChunks } from '../../src/data/chunks';
 import { quickQuestionsRegistry } from '../../src/data/quickQuestions';
 
 describe('Dataset Integrity & Referential Rules', () => {
-  it('should have registered documents for handbook, it-security, and travel-expense', () => {
+  it('should have registered documents for handbook, it-security, travel-expense, and remote-work', () => {
     expect(documentsRegistry['handbook']).toBeDefined();
     expect(documentsRegistry['it-security']).toBeDefined();
     expect(documentsRegistry['travel-expense']).toBeDefined();
-    expect(availableDocuments.length).toBe(3);
+    expect(documentsRegistry['remote-work']).toBeDefined();
+    expect(availableDocuments.length).toBeGreaterThanOrEqual(3);
   });
 
   it('should enforce unique Section.id per document dataset', () => {

@@ -13,17 +13,17 @@ describe('UI Functional Components', () => {
     expect(screen.getByText('Knowledge Base Q&A')).toBeInTheDocument();
   });
 
-  it('FTC-SEL-02: DocumentSelector triggers selection callback', () => {
+  it('FTC-SEL-02: DocumentSelector triggers selection callback on tag click', () => {
     const handleSelect = vi.fn();
     render(
       <DocumentSelector
-        activeDocumentId="handbook"
+        activeDocumentId="all"
         onSelectDocument={handleSelect}
       />
     );
 
-    const select = screen.getByRole('combobox');
-    fireEvent.change(select, { target: { value: 'it-security' } });
+    const tagBtn = screen.getByRole('button', { name: /IT Security/i });
+    fireEvent.click(tagBtn);
     expect(handleSelect).toHaveBeenCalledWith('it-security');
   });
 
@@ -34,7 +34,7 @@ describe('UI Functional Components', () => {
     const badge = screen.getByRole('button', { name: /Section 3.2/i });
     expect(badge).toBeInTheDocument();
     fireEvent.click(badge);
-    expect(handleClick).toHaveBeenCalledWith('3.2');
+    expect(handleClick).toHaveBeenCalledWith('3.2', undefined);
   });
 
   it('FTC-QUICK-02: QuickQuestions renders pills and triggers click', () => {
@@ -69,7 +69,7 @@ describe('UI Functional Components', () => {
     expect(screen.queryByText(/Retrieved Chunks Telemetry/i)).not.toBeInTheDocument();
 
     fireEvent.click(toggleBtn);
-    expect(screen.getByText(/Retrieved Chunks Telemetry/i)).toBeInTheDocument();
+    expect(screen.getByText(/Hybrid Retrieval Telemetry/i)).toBeInTheDocument();
   });
 
   it('FTC-RAG-02: RAGPanel renders hybrid telemetry source badges and RRF scores', () => {

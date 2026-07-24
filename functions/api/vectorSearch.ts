@@ -29,6 +29,7 @@ interface Env {
       input: { text: string | string[] }
     ) => Promise<{ data: number[][] }>;
   };
+  EMBEDDING_MODEL_NAME?: string;
   QDRANT_URL?: string;
   QDRANT_API_KEY?: string;
 }
@@ -59,7 +60,8 @@ export const onRequestPost = async (context: EventContext): Promise<Response> =>
 
     // Option A: Cloudflare Vectorize + Workers AI
     if (context.env.VECTORIZE_INDEX && context.env.AI) {
-      const embeddingResult = await context.env.AI.run('@cf/baai/bge-small-en-v1.5', {
+      const embeddingModel = context.env.EMBEDDING_MODEL_NAME || '@cf/baai/bge-small-en-v1.5';
+      const embeddingResult = await context.env.AI.run(embeddingModel, {
         text: [question],
       });
       const queryVector = embeddingResult.data?.[0];

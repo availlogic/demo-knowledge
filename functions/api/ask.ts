@@ -1,5 +1,5 @@
 import { reciprocalRankFusion, FusedChunk } from '../../src/utils/hybridFusion';
-import type { Chunk } from '../../src/types';
+import type { Chunk, Citation } from '../../src/types';
 
 interface ConversationTurn {
   role: 'user' | 'assistant';
@@ -8,8 +8,9 @@ interface ConversationTurn {
 
 interface AskRequestPayload {
   question: string;
-  documentId: string;
-  relevantChunks: Chunk[];
+  documentId?: string;
+  selectedDocId?: string | null;
+  relevantChunks?: Chunk[];
   conversationHistory?: ConversationTurn[];
 }
 
@@ -17,6 +18,7 @@ interface Env {
   LLM_API_KEY?: string;
   LLM_BASE_URL?: string;
   LLM_MODEL_NAME?: string;
+  EMBEDDING_MODEL_NAME?: string;
   VECTORIZE_INDEX?: any;
   AI?: any;
   QDRANT_URL?: string;
@@ -32,11 +34,11 @@ export const onRequestPost = async (context: EventContext): Promise<Response> =>
   try {
     const payload: AskRequestPayload = await context.request.json();
 
-    if (!payload || !payload.question || !Array.isArray(payload.relevantChunks)) {
+    if (!payload || !payload.question) {
       return new Response(
         JSON.stringify({
           error: 'Bad Request',
-          message: "Missing required field: 'question' or 'relevantChunks'.",
+          message: "Missing required field: 'question'.",
         }),
         {
           status: 400,
@@ -45,25 +47,34 @@ export const onRequestPost = async (context: EventContext): Promise<Response> =>
       );
     }
 
-    const { question, documentId, relevantChunks, conversationHistory = [] } = payload;
+    const { question, documentId, selectedDocId, conversationHistory = [] } = payload;
+    const relevantChunks = Array.isArray(payload.relevantChunks) ? payload.relevantChunks : [];
 
-    // Execute Branch 2: Edge Vector Search if VectorDB binding is present
+    // Branch 2: Edge Vector Search if VectorDB binding is present
     let vectorChunks: Chunk[] = [];
+    const activeScope = selectedDocId || documentId;
+
     if ((context.env.VECTORIZE_INDEX && context.env.AI) || (context.env.QDRANT_URL && context.env.QDRANT_API_KEY)) {
       try {
         if (context.env.VECTORIZE_INDEX && context.env.AI) {
-          const embeddingResult = await context.env.AI.run('@cf/baai/bge-small-en-v1.5', {
+          const embeddingModel = context.env.EMBEDDING_MODEL_NAME || '@cf/baai/bge-small-en-v1.5';
+          const embeddingResult = await context.env.AI.run(embeddingModel, {
             text: [question],
           });
           const queryVector = embeddingResult.data?.[0];
           if (queryVector) {
+            const filter: any = {};
+            if (activeScope && activeScope !== 'all') {
+              filter.documentId = activeScope;
+            }
             const vectorizeResults = await context.env.VECTORIZE_INDEX.query(queryVector, {
               topK: 5,
-              filter: { documentId },
+              filter,
             });
             vectorChunks = (vectorizeResults.matches || []).map((m: any) => ({
               chunkId: m.id,
-              documentId: m.metadata?.documentId || documentId,
+              documentId: m.metadata?.documentId || activeScope || 'handbook',
+              documentTitle: m.metadata?.documentTitle || 'Document',
               sectionId: m.metadata?.sectionId || '1.1',
               sectionTitle: m.metadata?.sectionTitle || 'Section',
               text: m.metadata?.text || '',
@@ -79,7 +90,7 @@ export const onRequestPost = async (context: EventContext): Promise<Response> =>
     // Perform Reciprocal Rank Fusion (RRF) over Branch 1 (Keyword) & Branch 2 (Vector)
     const fusedChunks: FusedChunk[] = reciprocalRankFusion(relevantChunks, vectorChunks, 60, 5);
 
-    // Truncate history to 4 recent turns per ISSUE-03 / API_Spec
+    // Truncate history to 4 recent turns per API_Spec
     const truncatedHistory = conversationHistory.slice(-4);
 
     // If no relevant chunks were retrieved for the query, return out-of-scope refusal
@@ -87,8 +98,9 @@ export const onRequestPost = async (context: EventContext): Promise<Response> =>
       return new Response(
         JSON.stringify({
           answer:
-            "I couldn't find information about that in the company documentation. I can only answer questions based on official policy documents (Employee Handbook, IT Security Policy, and Travel & Expense Guidelines). Try asking about annual leave, expense limits, IT security procedures, or working hours.",
+            "I couldn't find information about that across the company document library. I can only answer questions based on official policy documents (Employee Handbook, IT Security Policy, Travel & Expense Guidelines, and Remote Work Policy). Try asking about leave policies, IT security rules, travel limits, or remote work guidelines.",
           citedSections: [],
+          citations: [],
           retrievedChunks: [],
         }),
         {
@@ -97,6 +109,16 @@ export const onRequestPost = async (context: EventContext): Promise<Response> =>
         }
       );
     }
+
+    // Map citations from fusedChunks
+    const citations: Citation[] = fusedChunks.map((c) => ({
+      documentId: c.documentId,
+      documentTitle: c.documentTitle || c.documentId,
+      sectionId: c.sectionId,
+      matchType: c.source === 'keyword' ? 'lexical' : c.source,
+      chunkId: c.chunkId,
+      tokenOffsets: c.tokenOffsets || [],
+    }));
 
     // Call Anthropic API if API Key is configured
     if (context.env.LLM_API_KEY) {
@@ -107,9 +129,9 @@ export const onRequestPost = async (context: EventContext): Promise<Response> =>
       const systemPrompt = `You are the AvailLogic Enterprise Knowledge Assistant. Your sole function is to answer questions using EXCLUSIVELY the provided document chunks below.
 
 STRICT RULES:
-1. ONLY answer based on the provided document chunks. Never assume or use external knowledge.
-2. ALWAYS include inline citation badges formatted as [Section X.Y] corresponding to the section ID where the fact was derived.
-3. If the provided chunks do not contain the answer, respond with an empty citedSections array and an answer explaining that the information was not found in official company documents.
+1. ONLY answer based on the provided document chunks across all documents. Never assume or use external knowledge.
+2. ALWAYS include inline citation badges formatted as [DocTitle - Section X.Y] (e.g. [Handbook - Section 3.2] or [Expense Policy - Section 5.3]) corresponding to the document and section ID where the fact was derived.
+3. If the provided chunks do not contain the answer, respond with an empty citations array and an answer explaining that the information was not found in official company documents.
 4. Keep answers clear, direct, and concise (2-4 sentences).
 5. Highlight numbers, figures, and thresholds in bold (**text**).
 6. Format your output strictly as a single, valid JSON object matching this schema:
@@ -126,7 +148,7 @@ STRICT RULES:
 }`;
 
       const contextText = fusedChunks
-        .map((c) => `[Section ${c.sectionId} - ${c.sectionTitle}]\n${c.text}`)
+        .map((c) => `[Document: ${c.documentTitle || c.documentId} - Section ${c.sectionId} (${c.sectionTitle})]\n${c.text}`)
         .join('\n\n');
 
       const userContent = `DOCUMENT CONTEXT:\n${contextText}\n\nUSER QUESTION: ${question}`;
@@ -162,7 +184,7 @@ STRICT RULES:
       const llmResult = await llmResponse.json();
       const contentText = llmResult.content?.[0]?.text || '';
       
-      // Strip markdown codeblock wrapper (e.g. ```json ... ```)
+      // Strip markdown codeblock wrapper
       const cleanJsonText = contentText.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/i, '').trim();
 
       let parsed: any;
@@ -173,14 +195,18 @@ STRICT RULES:
         throw parseError;
       }
 
-      // Enrich retrievedChunks with source and rrfScore telemetry
+      // Enrich response with citations and telemetry
+      parsed.citations = citations;
       if (Array.isArray(parsed.retrievedChunks)) {
         parsed.retrievedChunks = parsed.retrievedChunks.map((rc: any) => {
           const matchFused = fusedChunks.find((f) => f.chunkId === rc.chunkId || f.sectionId === rc.sectionId);
           return {
             ...rc,
+            documentId: matchFused?.documentId,
+            documentTitle: matchFused?.documentTitle,
             source: matchFused?.source || 'keyword',
             rrfScore: matchFused?.rrfScore || 0,
+            tokenOffsets: matchFused?.tokenOffsets || [],
           };
         });
       }
@@ -194,18 +220,23 @@ STRICT RULES:
     // Fallback Offline Generator for environments without LLM_API_KEY
     const primaryChunk = fusedChunks[0];
     const sectionId = primaryChunk.sectionId;
-    const answerText = `According to [Section ${sectionId}], ${primaryChunk.text}`;
+    const docName = primaryChunk.documentTitle || primaryChunk.documentId;
+    const answerText = `According to **[${docName} - Section ${sectionId}]**, ${primaryChunk.text}`;
 
     const responsePayload = {
       answer: answerText,
       citedSections: [sectionId],
+      citations,
       retrievedChunks: fusedChunks.map((c) => ({
         chunkId: c.chunkId,
+        documentId: c.documentId,
+        documentTitle: c.documentTitle,
         sectionId: c.sectionId,
         relevanceNote: `Contains relevant policy guidelines for section ${c.sectionId}.`,
         textSnippet: c.text,
         source: c.source,
         rrfScore: c.rrfScore,
+        tokenOffsets: c.tokenOffsets || [],
       })),
     };
 

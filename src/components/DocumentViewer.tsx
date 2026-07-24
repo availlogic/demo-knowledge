@@ -1,13 +1,15 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { BookOpen, List, ChevronRight } from 'lucide-react';
-import { Document } from '../types';
+import { BookOpen, List, ChevronRight, FileText } from 'lucide-react';
+import { Document, TokenOffset } from '../types';
 import { DocumentSection } from './DocumentSection';
 import { DocumentSelector } from './DocumentSelector';
+import { availableDocuments } from '../data/documents';
 
 interface DocumentViewerProps {
   document: Document;
   activeDocumentId: string;
   highlightedSectionId: string | null;
+  activeTokenOffsets?: TokenOffset[];
   onSelectDocument: (docId: string) => void;
 }
 
@@ -15,6 +17,7 @@ export const DocumentViewer: React.FC<DocumentViewerProps> = ({
   document,
   activeDocumentId,
   highlightedSectionId,
+  activeTokenOffsets = [],
   onSelectDocument,
 }) => {
   const [isTocOpen, setIsTocOpen] = useState(false);
@@ -50,11 +53,33 @@ export const DocumentViewer: React.FC<DocumentViewerProps> = ({
 
   return (
     <div className="flex flex-col h-full bg-stone-50 overflow-hidden">
-      {/* Top Document Selector Bar */}
+      {/* Top Search Scope Bar */}
       <DocumentSelector
         activeDocumentId={activeDocumentId}
         onSelectDocument={onSelectDocument}
       />
+
+      {/* Multi-Document Switcher Tab Bar when browsing */}
+      <div className="bg-stone-100 border-b border-slate-200 px-4 py-1.5 flex items-center space-x-2 overflow-x-auto text-xs">
+        <span className="text-slate-500 font-medium text-[11px] whitespace-nowrap">Viewing:</span>
+        {availableDocuments.map((doc) => {
+          const isActive = document.id === doc.id;
+          return (
+            <button
+              key={doc.id}
+              onClick={() => onSelectDocument(doc.id)}
+              className={`px-2.5 py-1 rounded-md text-xs font-semibold whitespace-nowrap transition-colors flex items-center space-x-1 ${
+                isActive
+                  ? 'bg-white text-indigo-700 shadow-xs border border-slate-200'
+                  : 'text-slate-600 hover:text-slate-900 hover:bg-stone-200/60'
+              }`}
+            >
+              <FileText className="w-3 h-3" />
+              <span>{doc.shortTitle}</span>
+            </button>
+          );
+        })}
+      </div>
 
       {/* Table of Contents Accordion Header */}
       <div className="bg-white border-b border-slate-200 px-4 py-2 flex items-center justify-between text-xs text-slate-600">
@@ -94,7 +119,7 @@ export const DocumentViewer: React.FC<DocumentViewerProps> = ({
         </div>
       )}
 
-      {/* Main Document Content Container (Serif Typography) */}
+      {/* Main Document Content Container */}
       <div ref={containerRef} className="flex-1 overflow-y-auto p-4 md:p-8">
         <div className="max-w-2xl mx-auto bg-white border border-slate-200 shadow-xs rounded-2xl p-6 md:p-10">
           <div className="border-b border-slate-200 pb-4 mb-6">
@@ -116,6 +141,7 @@ export const DocumentViewer: React.FC<DocumentViewerProps> = ({
               key={sec.id}
               section={sec}
               isHighlighted={highlightedSectionId === sec.id}
+              activeTokenOffsets={highlightedSectionId === sec.id ? activeTokenOffsets : []}
             />
           ))}
         </div>

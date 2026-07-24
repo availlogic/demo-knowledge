@@ -83,5 +83,32 @@ describe('functions/api/vectorSearch.ts edge function', () => {
     expect(body.vectorChunks.length).toBe(1);
     expect(body.vectorChunks[0].chunkId).toBe('chunk-handbook-1.1-1');
     expect(body.vectorChunks[0].score).toBe(0.95);
+    expect(mockAi.run).toHaveBeenCalledWith('@cf/baai/bge-small-en-v1.5', { text: ['what is this document about?'] });
+  });
+
+  it('uses custom EMBEDDING_MODEL_NAME when specified in env', async () => {
+    const mockVectorizeIndex = {
+      query: vi.fn().mockResolvedValue({ matches: [] }),
+    };
+    const mockAi = {
+      run: vi.fn().mockResolvedValue({ data: [[0.1]] }),
+    };
+
+    const request = new Request('http://localhost/api/vectorSearch', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ question: 'test custom model', documentId: 'handbook' }),
+    });
+
+    await onRequestPost({
+      request,
+      env: {
+        VECTORIZE_INDEX: mockVectorizeIndex,
+        AI: mockAi,
+        EMBEDDING_MODEL_NAME: '@cf/baai/bge-base-en-v1.5',
+      },
+    });
+
+    expect(mockAi.run).toHaveBeenCalledWith('@cf/baai/bge-base-en-v1.5', { text: ['test custom model'] });
   });
 });

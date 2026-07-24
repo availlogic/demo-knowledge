@@ -10,7 +10,7 @@
   }
 }
 
-/* Amber Citation Highlight Animation */
+/* Amber Citation Highlight Animation (Chunk-level) */
 .citation-highlighted {
   background-color: #FEF3C7 !important;
   border-left: 4px solid #F59E0B !important;
@@ -18,6 +18,17 @@
   padding-left: 12px;
   border-radius: 4px;
 }
+
+/* Yellow Exact Match Highlight Animation (Token-level) */
+.token-highlighted {
+  background-color: #FEF08A !important;
+  color: #0F172A !important;
+  font-weight: 600;
+  padding: 1px 4px;
+  border-radius: 2px;
+  box-shadow: 0 0 0 1px #EAB308;
+}
+
 
 /* Custom Scrollbar for Chat & Document Viewer */
 ::-webkit-scrollbar {

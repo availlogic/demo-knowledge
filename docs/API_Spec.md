@@ -14,37 +14,21 @@ This document specifies the internal and external API contracts for the **Knowle
 
 ### 2.1 Endpoint: `POST /api/ask`
 
-Executes a Retrieval-Augmented Generation (RAG) query. Accepts the user's question, active document scope, retrieved document context chunks, and conversation history, then returns a grounded answer with section citations.
-
-#### Request Headers
-| Header Name | Type | Required | Description |
-| :--- | :--- | :--- | :--- |
-| `Content-Type` | string | Yes | Must be `application/json` |
-| `CF-Connecting-IP` | string | Auto | Provided by Cloudflare Pages edge runtime for client IP identification |
+Executes a Multi-Document Hybrid Retrieval-Augmented Generation (Hybrid RAG) query across the entire enterprise knowledge repository. Accepts the user's question, optional scope filters, and conversation history, then returns a grounded answer with precise multi-document citations and position offsets.
 
 #### Request Body Schema (`AskRequestPayload`)
 ```json
 {
-  "question": "How many days of annual leave do I get?",
-  "documentId": "handbook",
-  "relevantChunks": [
-    {
-      "chunkId": "chunk-handbook-3.2-1",
-      "documentId": "handbook",
-      "sectionId": "3.2",
-      "sectionTitle": "Annual Leave",
-      "text": "All full-time employees receive 25 days of paid annual leave per calendar year in addition to public holidays...",
-      "keywords": ["annual leave", "holidays", "25 days", "vacation"]
-    }
-  ],
+  "question": "What is the expense limit for lunch and password requirements?",
+  "selectedDocId": null,
   "conversationHistory": [
     {
       "role": "user",
-      "content": "What are the standard working hours?"
+      "content": "What are the working hours?"
     },
     {
       "role": "assistant",
-      "content": "According to [Section 2.1], standard working hours are 9:00 AM to 5:30 PM..."
+      "content": "According to [Handbook - Section 2.1], standard working hours are 9:00 AM to 5:30 PM..."
     }
   ]
 }
@@ -54,35 +38,45 @@ Executes a Retrieval-Augmented Generation (RAG) query. Accepts the user's questi
 | Field | Type | Required | Description |
 | :--- | :--- | :--- | :--- |
 | `question` | string | Yes | The user's query text (1 to 500 characters). |
-| `documentId` | string | Yes | Identifier of active document (`handbook`, `it-security`, or `travel-expense`). |
-| `relevantChunks` | array | Yes | Array of retrieved chunk objects (top 3-5 chunks). |
-| `relevantChunks[].chunkId` | string | Yes | Unique chunk identifier. |
-| `relevantChunks[].documentId` | string | Yes | Parent document identifier. |
-| `relevantChunks[].sectionId` | string | Yes | Referenced section identifier (e.g. `3.2`). |
-| `relevantChunks[].sectionTitle`| string | Yes | Human-readable title of the section. |
-| `relevantChunks[].text` | string | Yes | Text content of the document chunk. |
-| `relevantChunks[].keywords` | array | No | Keywords associated with the chunk. |
+| `selectedDocId` | string \| null | No | Optional document scope filter (`null` or `"all"` queries across all indexed documents). |
 | `conversationHistory` | array | No | Prior conversation turns (up to 4 recent turns). |
-| `conversationHistory[].role` | string | Yes | Either `"user"` or `"assistant"`. |
-| `conversationHistory[].content`| string | Yes | Message text content. |
 
 ---
 
 #### Response Specifications
 
 ##### Success Response (`200 OK`)
-Returns the grounded LLM answer, array of cited section IDs, and details of retrieved chunks.
+Returns the grounded LLM answer, array of citation objects (with document ID, section ID, match type, chunk ID, and token offsets), and hybrid retrieval telemetry.
 
 ```json
 {
-  "answer": "According to **[Section 3.2]**, all full-time employees receive **25 days** of paid annual leave per calendar year in addition to public bank holidays. Part-time staff receive a pro-rated allowance based on contracted hours.",
-  "citedSections": ["3.2"],
+  "answer": "According to **[Expense Policy - Section 5.3]**, the meal allowance limit for lunch is **£25**. Password requirements specified in **[IT Security Policy - Section 7.2]** mandate at least 14 characters with multi-factor authentication.",
+  "citations": [
+    {
+      "documentId": "doc-expense",
+      "documentTitle": "Expense & Travel Guidelines",
+      "sectionId": "5.3",
+      "matchType": "hybrid",
+      "chunkId": "chunk-expense-05",
+      "tokenOffsets": [{ "term": "£25", "start": 142, "end": 145 }]
+    },
+    {
+      "documentId": "doc-it-policy",
+      "documentTitle": "IT Security Policy",
+      "sectionId": "7.2",
+      "matchType": "vector",
+      "chunkId": "chunk-it-11",
+      "tokenOffsets": []
+    }
+  ],
   "retrievedChunks": [
     {
-      "chunkId": "chunk-handbook-3.2-1",
-      "sectionId": "3.2",
-      "relevanceNote": "Contains full-time annual leave entitlement figure of 25 days.",
-      "source": "hybrid",
+      "chunkId": "chunk-expense-05",
+      "documentId": "doc-expense",
+      "sectionId": "5.3",
+      "relevanceNote": "Exact meal allowance threshold for business lunch.",
+      "lexicalRank": 1,
+      "vectorRank": 2,
       "rrfScore": 0.0328
     }
   ]
@@ -92,14 +86,14 @@ Returns the grounded LLM answer, array of cited section IDs, and details of retr
 ##### Success Response Fields Specification
 | Field | Type | Description |
 | :--- | :--- | :--- |
-| `answer` | string | Generated answer string containing inline `[Section X.Y]` badges and key term bolding. |
-| `citedSections` | string[] | Array of section IDs cited in the answer (used by client for highlighting). |
-| `retrievedChunks` | array | Metadata array detailing chunk usage and relevance notes for the RAG Panel. |
-| `retrievedChunks[].chunkId` | string | Unique chunk identifier. |
-| `retrievedChunks[].sectionId` | string | Referenced section identifier. |
-| `retrievedChunks[].relevanceNote`| string | Brief note explaining why this chunk was relevant to the query. |
-| `retrievedChunks[].source` | string | Retrieval branch source (`"keyword"`, `"vector"`, or `"hybrid"`). |
-| `retrievedChunks[].rrfScore` | number | Reciprocal Rank Fusion normalized score. |
+| `answer` | string | Generated answer string containing inline `[DocTitle - Section X.Y]` badges and key term bolding. |
+| `citations` | array | Array of citation objects used by client for dual-level position highlighting. |
+| `citations[].documentId` | string | Identifier of target document to switch/view. |
+| `citations[].sectionId` | string | Target section ID for smooth scrolling. |
+| `citations[].matchType` | string | Type of match: `"lexical"`, `"vector"`, or `"hybrid"`. |
+| `citations[].chunkId` | string | Target chunk ID for amber block highlight. |
+| `citations[].tokenOffsets` | array | Character/token position offsets (`start`, `end`) for yellow term highlighting. |
+| `retrievedChunks` | array | Metadata array detailing chunk usage and RRF scores for the RAG Panel. |
 
 ---
 
