@@ -122,14 +122,27 @@ STRICT RULES:
       });
 
       if (!llmResponse.ok) {
-        throw new Error(`LLM Gateway returned status ${llmResponse.status}`);
+        const errorResponseBody = await llmResponse.text();
+        console.error(
+          `[Cloudflare /api/ask] LLM Gateway error. Status: ${llmResponse.status}, URL: ${baseUrl}, Body: ${errorResponseBody}`
+        );
+        throw new Error(`LLM Gateway returned status ${llmResponse.status}: ${errorResponseBody}`);
       }
 
       const llmResult = await llmResponse.json();
       const contentText = llmResult.content?.[0]?.text || '';
       
-      // Parse JSON from LLM output
-      const parsed = JSON.parse(contentText);
+      // Strip markdown codeblock wrapper (e.g. ```json ... ```)
+      const cleanJsonText = contentText.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/i, '').trim();
+
+      let parsed: any;
+      try {
+        parsed = JSON.parse(cleanJsonText);
+      } catch (parseError) {
+        console.error(`[Cloudflare /api/ask] JSON parse failed on LLM output text: "${contentText}"`, parseError);
+        throw parseError;
+      }
+
       return new Response(JSON.stringify(parsed), {
         status: 200,
         headers: { 'Content-Type': 'application/json' },
@@ -157,6 +170,7 @@ STRICT RULES:
       headers: { 'Content-Type': 'application/json' },
     });
   } catch (error) {
+    console.error('[Cloudflare /api/ask] Unhandled request exception:', error);
     return new Response(
       JSON.stringify({
         error: 'Internal Server Error',
