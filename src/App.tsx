@@ -103,8 +103,8 @@ export function App() {
         minScoreThreshold: 0.1,
       });
 
-      // Step 2: Prepare history turns (4 recent turns)
-      const historyTurns = newMessages.slice(-4).map((m) => ({
+      // Step 2: Prepare history turns (up to 4 recent turns from existing conversation history)
+      const historyTurns = messages.slice(-4).map((m) => ({
         role: m.role,
         content: m.content,
       }));

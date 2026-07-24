@@ -83,7 +83,7 @@ The compiled production bundle will be output to the `dist/` directory.
 npm run test
 ```
 
-Runs all 20 unit, functional component, and integration tests with detailed assertions.
+Runs all 33 unit, functional component, and integration tests with detailed assertions.
 
 ### Run End-to-End (E2E) Browser Tests (Playwright)
 

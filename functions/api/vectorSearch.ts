@@ -64,13 +64,18 @@ export const onRequestPost = async (context: EventContext): Promise<Response> =>
       const embeddingResult = await context.env.AI.run(embeddingModel, {
         text: [question],
       });
-      const queryVector = embeddingResult.data?.[0];
+      const rawData = embeddingResult?.data || (embeddingResult as any)?.result?.data;
+      const queryVector = Array.isArray(rawData?.[0]) ? rawData[0] : (Array.isArray(rawData) ? rawData : null);
 
       if (queryVector) {
-        const vectorizeResults = await context.env.VECTORIZE_INDEX.query(queryVector, {
+        const queryOptions: any = {
           topK,
-          filter: { documentId },
-        });
+          returnMetadata: 'all',
+        };
+        if (documentId && documentId !== 'all') {
+          queryOptions.filter = { documentId };
+        }
+        const vectorizeResults = await context.env.VECTORIZE_INDEX.query(queryVector, queryOptions);
 
         const vectorChunks = (vectorizeResults.matches || []).map((match) => ({
           chunkId: match.id,

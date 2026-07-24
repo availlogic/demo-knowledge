@@ -30,6 +30,44 @@ interface EventContext {
   env: Env;
 }
 
+export function sanitizeConversationHistory(
+  history: ConversationTurn[],
+  userContent: string
+): Array<{ role: 'user' | 'assistant'; content: string }> {
+  const raw = Array.isArray(history) ? history.slice(-4) : [];
+  const valid = raw.filter(
+    (item) => item && (item.role === 'user' || item.role === 'assistant') && typeof item.content === 'string'
+  );
+
+  let startIndex = 0;
+  while (startIndex < valid.length && valid[startIndex].role !== 'user') {
+    startIndex++;
+  }
+  const trimmed = valid.slice(startIndex);
+
+  const sanitized: Array<{ role: 'user' | 'assistant'; content: string }> = [];
+  for (const turn of trimmed) {
+    if (sanitized.length === 0) {
+      sanitized.push({ role: turn.role, content: turn.content });
+    } else {
+      const prevRole = sanitized[sanitized.length - 1].role;
+      if (turn.role !== prevRole) {
+        sanitized.push({ role: turn.role, content: turn.content });
+      } else {
+        sanitized[sanitized.length - 1].content = turn.content;
+      }
+    }
+  }
+
+  if (sanitized.length > 0 && sanitized[sanitized.length - 1].role === 'user') {
+    sanitized[sanitized.length - 1].content = userContent;
+  } else {
+    sanitized.push({ role: 'user', content: userContent });
+  }
+
+  return sanitized;
+}
+
 export const onRequestPost = async (context: EventContext): Promise<Response> => {
   try {
     const payload: AskRequestPayload = await context.request.json();
@@ -61,16 +99,18 @@ export const onRequestPost = async (context: EventContext): Promise<Response> =>
           const embeddingResult = await context.env.AI.run(embeddingModel, {
             text: [question],
           });
-          const queryVector = embeddingResult.data?.[0];
+          const rawData = embeddingResult?.data || (embeddingResult as any)?.result?.data;
+          const queryVector = Array.isArray(rawData?.[0]) ? rawData[0] : (Array.isArray(rawData) ? rawData : null);
+
           if (queryVector) {
-            const filter: any = {};
-            if (activeScope && activeScope !== 'all') {
-              filter.documentId = activeScope;
-            }
-            const vectorizeResults = await context.env.VECTORIZE_INDEX.query(queryVector, {
+            const queryOptions: any = {
               topK: 5,
-              filter,
-            });
+              returnMetadata: 'all',
+            };
+            if (activeScope && activeScope !== 'all') {
+              queryOptions.filter = { documentId: activeScope };
+            }
+            const vectorizeResults = await context.env.VECTORIZE_INDEX.query(queryVector, queryOptions);
             vectorChunks = (vectorizeResults.matches || []).map((m: any) => ({
               chunkId: m.id,
               documentId: m.metadata?.documentId || activeScope || 'handbook',
@@ -90,10 +130,19 @@ export const onRequestPost = async (context: EventContext): Promise<Response> =>
     // Perform Reciprocal Rank Fusion (RRF) over Branch 1 (Keyword) & Branch 2 (Vector)
     const fusedChunks: FusedChunk[] = reciprocalRankFusion(relevantChunks, vectorChunks, 60, 5);
 
-    // Truncate history to 4 recent turns per API_Spec
-    const truncatedHistory = conversationHistory.slice(-4);
+    // If no relevant chunks were retrieved for the query, check for general/overview queries
+    if (fusedChunks.length === 0) {
+      const isOverviewQuery = /(about|summary|overview|documents|document library|policies|what are|what is)/i.test(question);
+      if (isOverviewQuery) {
+        const { allChunks } = await import('../../src/data/chunks');
+        const overviewChunks = allChunks.filter((c) => c.sectionId === '1.1');
+        const fallbackFused = reciprocalRankFusion(overviewChunks, [], 60, 5);
+        if (fallbackFused.length > 0) {
+          fusedChunks.push(...fallbackFused);
+        }
+      }
+    }
 
-    // If no relevant chunks were retrieved for the query, return out-of-scope refusal
     if (fusedChunks.length === 0) {
       return new Response(
         JSON.stringify({
@@ -152,11 +201,7 @@ STRICT RULES:
         .join('\n\n');
 
       const userContent = `DOCUMENT CONTEXT:\n${contextText}\n\nUSER QUESTION: ${question}`;
-
-      const apiMessages = [
-        ...truncatedHistory.map((h) => ({ role: h.role, content: h.content })),
-        { role: 'user', content: userContent },
-      ];
+      const apiMessages = sanitizeConversationHistory(conversationHistory, userContent);
 
       const llmResponse = await fetch(baseUrl, {
         method: 'POST',
