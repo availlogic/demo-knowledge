@@ -71,4 +71,24 @@ describe('UI Functional Components', () => {
     fireEvent.click(toggleBtn);
     expect(screen.getByText(/Retrieved Chunks Telemetry/i)).toBeInTheDocument();
   });
+
+  it('FTC-RAG-02: RAGPanel renders hybrid telemetry source badges and RRF scores', () => {
+    render(
+      <RAGPanel
+        query="what is this document about?"
+        retrievedChunks={[
+          { chunkId: 'chunk-1', sectionId: '1.1', source: 'hybrid', rrfScore: 0.0328, textSnippet: 'Overview text' },
+          { chunkId: 'chunk-2', sectionId: '1.2', source: 'vector', rrfScore: 0.0163, textSnippet: 'Vector text' },
+        ]}
+        citedSections={['1.1']}
+      />
+    );
+
+    const toggleBtn = screen.getByRole('button', { name: /Inspect RAG Retrieval & Transparency/i });
+    fireEvent.click(toggleBtn);
+
+    expect(screen.getByText('Hybrid Match')).toBeInTheDocument();
+    expect(screen.getByText('Vector Search')).toBeInTheDocument();
+    expect(screen.getByText('RRF: 0.0328')).toBeInTheDocument();
+  });
 });

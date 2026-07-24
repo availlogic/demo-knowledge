@@ -43,7 +43,7 @@ This PRD directly aligns with [docs/Vision.md](file:///Users/victorxu/projects/d
 - **Multi-Document Capability**: Enable instant switching between distinct policy repositories (*Employee Handbook*, *IT Security Policy*, and *Travel & Expense Guidelines*).
 - **Seamless Interactive Citations**: Enable one-click navigation from inline citation badges `[Section X.Y]` directly to the corresponding text block with smooth scrolling and visual highlighting.
 - **Technical & RAG Transparency**: Expose retrieved chunks, similarity relevance scores, and system prompt constraints via a collapsible RAG inspection panel.
-- **High Operational Efficiency & Zero DB Overhead**: Execute fast, client-side keyword retrieval over structured TypeScript chunks (`chunks.ts`) paired with serverless edge function execution (`/api/ask.ts`).
+- **High Operational Efficiency & Hybrid RAG Precision**: Combine fast client-side keyword retrieval over structured TypeScript chunks (`chunks.ts`) with edge-side vector embedding semantic search (`/api/vectorSearch.ts`), fused together via Reciprocal Rank Fusion (RRF) in serverless edge execution (`/api/ask.ts`).
 - **Drive Business Conversion**: Achieve high engagement and click-through rates to AvailLogic's consultation booking calendar.
 
 ---

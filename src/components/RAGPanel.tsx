@@ -97,12 +97,36 @@ export const RAGPanel: React.FC<RAGPanelProps> = ({
                           <span className="text-slate-500 text-[10px]">
                             ID: {chunk.chunkId}
                           </span>
+                          {chunk.source && (
+                            <span
+                              className={`px-1.5 py-0.5 rounded text-[9px] font-bold uppercase tracking-wider ${
+                                chunk.source === 'hybrid'
+                                  ? 'bg-purple-950 text-purple-300 border border-purple-800'
+                                  : chunk.source === 'vector'
+                                  ? 'bg-cyan-950 text-cyan-300 border border-cyan-800'
+                                  : 'bg-blue-950 text-blue-300 border border-blue-800'
+                              }`}
+                            >
+                              {chunk.source === 'hybrid'
+                                ? 'Hybrid Match'
+                                : chunk.source === 'vector'
+                                ? 'Vector Search'
+                                : 'Keyword Search'}
+                            </span>
+                          )}
                         </div>
-                        {chunk.relevanceScore !== undefined && (
-                          <span className="bg-emerald-950 text-emerald-400 border border-emerald-800 px-2 py-0.5 rounded-md text-[10px] font-bold">
-                            Score: {(chunk.relevanceScore * 100).toFixed(0)}%
-                          </span>
-                        )}
+                        <div className="flex items-center space-x-1.5">
+                          {chunk.rrfScore !== undefined && (
+                            <span className="bg-slate-800 text-slate-300 border border-slate-700 px-2 py-0.5 rounded-md text-[10px] font-bold">
+                              RRF: {chunk.rrfScore.toFixed(4)}
+                            </span>
+                          )}
+                          {chunk.relevanceScore !== undefined && (
+                            <span className="bg-emerald-950 text-emerald-400 border border-emerald-800 px-2 py-0.5 rounded-md text-[10px] font-bold">
+                              Score: {(chunk.relevanceScore * 100).toFixed(0)}%
+                            </span>
+                          )}
+                        </div>
                       </div>
 
                       {chunk.relevanceNote && (

@@ -106,13 +106,29 @@ This document establishes the deterministic Acceptance Criteria and Definition o
 
 ---
 
-## 8. Feature AC-08: Build, Test & Quality Compliance
+## 9. Feature AC-09: Hybrid RAG Search & Reciprocal Rank Fusion (RRF)
+
+### Acceptance Conditions
+- [ ] Retrieval engine MUST combine candidate chunks from both Branch 1 (Keyword Search) and Branch 2 (VectorDB Semantic Search).
+- [ ] Chunks MUST be merged and scored using Reciprocal Rank Fusion formula ($RRF\_Score(d) = \sum \frac{1}{60 + \text{rank}(d)}$).
+- [ ] Zero-retrieval edge cases (e.g. `"what is this document about?"`) MUST retrieve relevant document sections via vector semantic search even with zero keyword overlap.
+- [ ] Exact term queries (e.g. `"GBP 1,500"`, `"BitLocker"`) MUST preserve exact keyword match precision via Branch 1 ranking.
+- [ ] RAG Telemetry drawer MUST render source badges (`Keyword`, `Vector`, or `Hybrid`) for each retrieved chunk.
+- [ ] If VectorDB bindings or API keys are unconfigured, retrieval MUST gracefully fall back to pure keyword search without throwing uncaught exceptions.
+
+### Definition of Done (DoD)
+- Unit tests `tests/unit/hybridFusion.test.ts` pass with 100% coverage on RRF calculation and fallback logic.
+- E2E test verifies semantic overview query `"what is this document about?"` produces grounded response and hybrid telemetry badges.
+
+---
+
+## 10. Feature AC-10: Build, Test & Quality Compliance
 
 ### Acceptance Conditions
 - [ ] Command `npm run build` MUST execute and complete cleanly with 0 TypeScript (`tsc`) compilation errors.
 - [ ] All unit, functional, integration, and E2E test suites MUST pass with 100% success rate.
 - [ ] Light mode design system tokens MUST be strictly enforced (No dark mode toggle).
-- [ ] All UI strings, documentation, and code comments MUST refrain from using em dashes ("—") per project global rules.
+- [ ] All UI strings, documentation, and code comments MUST refrain from using em dashes ("-") per project global rules.
 
 ### Definition of Done (DoD)
 - CI pipeline completes build and test jobs successfully.

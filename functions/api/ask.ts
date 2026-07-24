@@ -1,11 +1,5 @@
-interface Chunk {
-  chunkId: string;
-  documentId: string;
-  sectionId: string;
-  sectionTitle: string;
-  text: string;
-  keywords?: string[];
-}
+import { reciprocalRankFusion, FusedChunk } from '../../src/utils/hybridFusion';
+import type { Chunk } from '../../src/types';
 
 interface ConversationTurn {
   role: 'user' | 'assistant';
@@ -23,6 +17,10 @@ interface Env {
   LLM_API_KEY?: string;
   LLM_BASE_URL?: string;
   LLM_MODEL_NAME?: string;
+  VECTORIZE_INDEX?: any;
+  AI?: any;
+  QDRANT_URL?: string;
+  QDRANT_API_KEY?: string;
 }
 
 interface EventContext {
@@ -47,13 +45,45 @@ export const onRequestPost = async (context: EventContext): Promise<Response> =>
       );
     }
 
-    const { question, relevantChunks, conversationHistory = [] } = payload;
+    const { question, documentId, relevantChunks, conversationHistory = [] } = payload;
+
+    // Execute Branch 2: Edge Vector Search if VectorDB binding is present
+    let vectorChunks: Chunk[] = [];
+    if ((context.env.VECTORIZE_INDEX && context.env.AI) || (context.env.QDRANT_URL && context.env.QDRANT_API_KEY)) {
+      try {
+        if (context.env.VECTORIZE_INDEX && context.env.AI) {
+          const embeddingResult = await context.env.AI.run('@cf/baai/bge-small-en-v1.5', {
+            text: [question],
+          });
+          const queryVector = embeddingResult.data?.[0];
+          if (queryVector) {
+            const vectorizeResults = await context.env.VECTORIZE_INDEX.query(queryVector, {
+              topK: 5,
+              filter: { documentId },
+            });
+            vectorChunks = (vectorizeResults.matches || []).map((m: any) => ({
+              chunkId: m.id,
+              documentId: m.metadata?.documentId || documentId,
+              sectionId: m.metadata?.sectionId || '1.1',
+              sectionTitle: m.metadata?.sectionTitle || 'Section',
+              text: m.metadata?.text || '',
+              keywords: m.metadata?.keywords || [],
+            }));
+          }
+        }
+      } catch (vectorError) {
+        console.warn('[Cloudflare /api/ask] Vector search branch execution warning:', vectorError);
+      }
+    }
+
+    // Perform Reciprocal Rank Fusion (RRF) over Branch 1 (Keyword) & Branch 2 (Vector)
+    const fusedChunks: FusedChunk[] = reciprocalRankFusion(relevantChunks, vectorChunks, 60, 5);
 
     // Truncate history to 4 recent turns per ISSUE-03 / API_Spec
     const truncatedHistory = conversationHistory.slice(-4);
 
     // If no relevant chunks were retrieved for the query, return out-of-scope refusal
-    if (relevantChunks.length === 0) {
+    if (fusedChunks.length === 0) {
       return new Response(
         JSON.stringify({
           answer:
@@ -95,7 +125,7 @@ STRICT RULES:
   ]
 }`;
 
-      const contextText = relevantChunks
+      const contextText = fusedChunks
         .map((c) => `[Section ${c.sectionId} - ${c.sectionTitle}]\n${c.text}`)
         .join('\n\n');
 
@@ -143,6 +173,18 @@ STRICT RULES:
         throw parseError;
       }
 
+      // Enrich retrievedChunks with source and rrfScore telemetry
+      if (Array.isArray(parsed.retrievedChunks)) {
+        parsed.retrievedChunks = parsed.retrievedChunks.map((rc: any) => {
+          const matchFused = fusedChunks.find((f) => f.chunkId === rc.chunkId || f.sectionId === rc.sectionId);
+          return {
+            ...rc,
+            source: matchFused?.source || 'keyword',
+            rrfScore: matchFused?.rrfScore || 0,
+          };
+        });
+      }
+
       return new Response(JSON.stringify(parsed), {
         status: 200,
         headers: { 'Content-Type': 'application/json' },
@@ -150,18 +192,20 @@ STRICT RULES:
     }
 
     // Fallback Offline Generator for environments without LLM_API_KEY
-    const primaryChunk = relevantChunks[0];
+    const primaryChunk = fusedChunks[0];
     const sectionId = primaryChunk.sectionId;
     const answerText = `According to [Section ${sectionId}], ${primaryChunk.text}`;
 
     const responsePayload = {
       answer: answerText,
       citedSections: [sectionId],
-      retrievedChunks: relevantChunks.map((c) => ({
+      retrievedChunks: fusedChunks.map((c) => ({
         chunkId: c.chunkId,
         sectionId: c.sectionId,
         relevanceNote: `Contains relevant policy guidelines for section ${c.sectionId}.`,
         textSnippet: c.text,
+        source: c.source,
+        rrfScore: c.rrfScore,
       })),
     };
 

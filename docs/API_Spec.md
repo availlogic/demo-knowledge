@@ -81,7 +81,9 @@ Returns the grounded LLM answer, array of cited section IDs, and details of retr
     {
       "chunkId": "chunk-handbook-3.2-1",
       "sectionId": "3.2",
-      "relevanceNote": "Contains full-time annual leave entitlement figure of 25 days."
+      "relevanceNote": "Contains full-time annual leave entitlement figure of 25 days.",
+      "source": "hybrid",
+      "rrfScore": 0.0328
     }
   ]
 }
@@ -96,6 +98,39 @@ Returns the grounded LLM answer, array of cited section IDs, and details of retr
 | `retrievedChunks[].chunkId` | string | Unique chunk identifier. |
 | `retrievedChunks[].sectionId` | string | Referenced section identifier. |
 | `retrievedChunks[].relevanceNote`| string | Brief note explaining why this chunk was relevant to the query. |
+| `retrievedChunks[].source` | string | Retrieval branch source (`"keyword"`, `"vector"`, or `"hybrid"`). |
+| `retrievedChunks[].rrfScore` | number | Reciprocal Rank Fusion normalized score. |
+
+---
+
+### 2.2 Endpoint: `POST /api/vectorSearch`
+
+Executes edge vector search against Cloudflare Vectorize / Qdrant Cloud index.
+
+#### Request Body Schema
+```json
+{
+  "question": "what is this document about?",
+  "documentId": "handbook",
+  "topK": 5
+}
+```
+
+#### Response Body Schema (`200 OK`)
+```json
+{
+  "vectorChunks": [
+    {
+      "chunkId": "chunk-handbook-1.1-1",
+      "documentId": "handbook",
+      "sectionId": "1.1",
+      "sectionTitle": "Welcome & Overview",
+      "text": "Welcome to TechCorp...",
+      "score": 0.892
+    }
+  ]
+}
+```
 
 ---
 

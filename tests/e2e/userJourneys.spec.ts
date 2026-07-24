@@ -154,4 +154,27 @@ test.describe('Knowledge Base Q&A End-to-End User Journeys', () => {
     await expect(ctaLink).toHaveAttribute('href', 'https://availlogic.com/book');
     await expect(ctaLink).toHaveAttribute('target', '_blank');
   });
+
+  test('E2E-07: Hybrid RAG Search Telemetry Inspection Flow', async ({ page }) => {
+    const isMobile = page.viewportSize() && page.viewportSize()!.width < 768;
+
+    // Ask a question
+    const input = page.getByPlaceholder(/Ask a policy question/i);
+    await input.fill('What is the annual leave allowance?');
+    await input.press('Enter');
+
+    if (isMobile) {
+      const askTab = page.getByRole('button', { name: /Ask Assistant/i });
+      if (await askTab.isVisible()) {
+        await askTab.click();
+      }
+    }
+
+    // Open RAG Telemetry drawer
+    const toggleBtn = page.getByRole('button', { name: /Inspect RAG Retrieval & Transparency/i });
+    await toggleBtn.click();
+
+    // Verify Telemetry drawer is open and retrieved chunks telemetry is displayed
+    await expect(page.getByText(/Retrieved Chunks Telemetry/i)).toBeVisible();
+  });
 });

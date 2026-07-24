@@ -223,7 +223,34 @@ Values are serialized JSON strings:
 
 ---
 
-## 5. Referential Integrity & Validation Rules
+## 5. VectorDB Indexing & Storage Specification
+
+Cloudflare Vectorize (or alternative Qdrant Cloud) stores dense vector embeddings of all document chunks to power the semantic search branch of the Hybrid RAG pipeline.
+
+### 5.1 Vector Index Configuration
+- **Index Name**: `demo-knowledge-vectors`
+- **Embedding Model**: `@cf/baai/bge-small-en-v1.5` (Workers AI) / `text-embedding-3-small` (OpenAI)
+- **Dimensions**: `384` (bge-small-en) / `768`
+- **Distance Metric**: `Cosine`
+- **Bindings**: `env.VECTORIZE_INDEX` (Cloudflare Pages Function binding)
+
+### 5.2 Vector Payload & Metadata Schema
+```json
+{
+  "id": "chunk-handbook-3.2-1",
+  "values": [0.0124, -0.0432, 0.0891, "...(384 dimensions)"],
+  "metadata": {
+    "documentId": "handbook",
+    "sectionId": "3.2",
+    "sectionTitle": "Annual Leave",
+    "text": "All full-time employees receive 25 days of paid annual leave..."
+  }
+}
+```
+
+---
+
+## 6. Referential Integrity & Validation Rules
 
 To prevent broken citations and UI errors, data files must adhere to the following rules:
 

@@ -20,9 +20,9 @@ The architecture is divided into two primary tiers:
 - **Security & Secret Isolation**: Ensure the LLM API key (`LLM_API_KEY`) is stored exclusively in serverless edge environment variables and never exposed to client bundles.
 
 ### 2.2 Key Architectural Trade-offs
-- **Client-Side Keyword Retrieval vs. External Vector Database**:
-  - *Decision*: Client-side keyword and n-gram overlap retrieval over pre-chunked TypeScript datasets.
-  - *Rationale*: Given the curated static document corpus size (15-20 sections per document, ~8,000 words total), client-side retrieval executes in <10ms with zero database cost or API cold-start delays. This eliminates the need for vector databases (e.g. Pinecone, Weaviate) while fully demonstrating RAG capabilities for technical buyers.
+- **Hybrid RAG: Client Keyword Match + Serverless VectorDB Semantic Search (RRF Fusion)**:
+  - *Decision*: Combine client-side tokenized n-gram keyword retrieval (`chunkRetrieval.ts`) with edge-side vector embedding semantic search (`/api/vectorSearch.ts` using Cloudflare Vectorize / Workers AI or Qdrant Cloud), fused together via Reciprocal Rank Fusion (RRF) in `hybridFusion.ts`.
+  - *Rationale*: Eliminates zero-retrieval edge cases (such as generic queries `"what is this document about?"`) while maintaining sub-second latency and exact keyword precision for specific numbers/codes. Automatically falls back to pure keyword search if VectorDB bindings/keys are absent.
 
 ---
 
@@ -33,14 +33,18 @@ flowchart TD
     subgraph Client ["Client Browser (React 18 SPA)"]
         UI["User Interface (Split-Pane / Tabbed Mobile)"]
         Selector["Multi-Document Selector"]
-        RetrievalEngine["Client Retrieval Engine (chunkRetrieval.ts)"]
-        DocData["In-Memory Document Datasets (chunks.ts, handbook.ts)"]
-        UIState["UI State & Citation Auto-Scroll Controller"]
+        RetrievalEngine["Client Keyword Retrieval Engine (chunkRetrieval.ts)"]
+        DocData["In-Memory Document Datasets (chunks.ts)"]
+        UIState["UI State & Telemetry Drawer"]
     end
 
     subgraph Edge ["Cloudflare Pages Edge Runtime"]
         Middleware["Rate Limit Middleware (_middleware.ts)"]
         AskEndpoint["API Endpoint (/api/ask.ts)"]
+        VectorSearch["Edge Vector Search (/api/vectorSearch.ts)"]
+        WorkersAI["Workers AI Embedding Generator (@cf/baai/bge-small-en-v1.5)"]
+        VectorDB["Cloudflare Vectorize / Qdrant Cloud"]
+        RRFFusion["Reciprocal Rank Fusion Engine (hybridFusion.ts)"]
         KV["Cloudflare KV (RATE_LIMIT_KV)"]
     end
 
@@ -48,24 +52,21 @@ flowchart TD
         ClaudeAPI["Anthropic Messages API (Claude 3.5 Sonnet)"]
     end
 
-    UI -->|1. User Selects Doc / Asks Query| Selector
-    Selector -->|2. Filter Active Corpus| RetrievalEngine
-    RetrievalEngine -->|3. Query Chunks| DocData
-    RetrievalEngine -->|4. Top 3-5 Relevant Chunks| UIState
-    UIState -->|5. POST /api/ask Payload| Middleware
+    UI -->|1. User Query & Active Doc| Selector
+    Selector -->|2. Branch 1: Keyword Search| RetrievalEngine
+    RetrievalEngine -->|3. Top Keyword Chunks| UIState
+    UIState -->|4. POST /api/ask with Query & Keyword Candidates| Middleware
     
-    Middleware -->|6. Check IP Request Limit| KV
-    KV -->|7. Return Request Count| Middleware
-    
-    alt Rate Limit Exceeded (> 20 req/hr)
-        Middleware -->|8a. 429 Too Many Requests| UI
-    else Request Allowed
-        Middleware -->|8b. Forward Request| AskEndpoint
-        AskEndpoint -->|9. Grounded Prompt & Context| ClaudeAPI
-        ClaudeAPI -->|10. JSON Response with Citations| AskEndpoint
-        AskEndpoint -->|11. Return Answer & Citations| UIState
-        UIState -->|12. Render Answer & Auto-Scroll Document| UI
-    end
+    Middleware -->|5. Rate Limit Check| KV
+    Middleware -->|6. Forward to /api/ask| AskEndpoint
+    AskEndpoint -->|7. Branch 2: Vector Search| VectorSearch
+    VectorSearch -->|8. Generate Query Embedding| WorkersAI
+    VectorSearch -->|9. Query Nearest Vectors| VectorDB
+    VectorSearch -->|10. Top Vector Chunks| AskEndpoint
+    AskEndpoint -->|11. Fuse Keyword & Vector Ranks| RRFFusion
+    RRFFusion -->|12. Top-5 Hybrid Context Chunks| ClaudeAPI
+    ClaudeAPI -->|13. Grounded Answer & Citations| AskEndpoint
+    AskEndpoint -->|14. Return Answer & Hybrid Telemetry| UIState
 ```
 
 ---

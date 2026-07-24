@@ -43,6 +43,8 @@ export interface RetrievedChunkInfo {
   relevanceScore?: number;
   relevanceNote?: string;
   textSnippet?: string;
+  source?: 'keyword' | 'vector' | 'hybrid';
+  rrfScore?: number;
 }
 
 export interface RAGInspectionState {

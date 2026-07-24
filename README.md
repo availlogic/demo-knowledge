@@ -16,8 +16,8 @@ The **Knowledge Base Q&A** platform serves as a live, interactive proof-of-capab
 
 The system follows a two-tier decoupled architecture:
 
-- **Frontend Tier (React 18 + TypeScript + Vite + Tailwind CSS)**: Single-page application maintaining active document state, executing in-memory keyword retrieval (`src/utils/chunkRetrieval.ts`), managing dual-pane desktop / tabbed mobile layouts, and executing smooth auto-scroll citation navigation (`scrollIntoView`).
-- **Serverless Edge Backend Tier (Cloudflare Pages Functions)**: Edge API endpoint (`/functions/api/ask.ts`) protected by IP-based rate limiting middleware (`_middleware.ts`) using Cloudflare Key-Value (`RATE_LIMIT_KV`). Communicates securely with Anthropic Claude 3.5 Sonnet Messages API.
+- **Frontend Tier (React 18 + TypeScript + Vite + Tailwind CSS)**: Single-page application maintaining active document state, executing client-side tokenized n-gram keyword retrieval (`src/utils/chunkRetrieval.ts`), managing dual-pane desktop / tabbed mobile layouts, and executing smooth auto-scroll citation navigation (`scrollIntoView`).
+- **Serverless Edge Backend Tier (Cloudflare Pages Functions)**: Edge API endpoints (`/functions/api/ask.ts` & `/functions/api/vectorSearch.ts`) protected by IP-based rate limiting middleware (`_middleware.ts`) using Cloudflare Key-Value (`RATE_LIMIT_KV`). Fuses keyword candidates with Cloudflare Vectorize / Qdrant Cloud semantic vector candidates via Reciprocal Rank Fusion (RRF in `src/utils/hybridFusion.ts`), communicating securely with Anthropic Claude 3.5 Sonnet Messages API.
 
 ```
 demo-knowledge/
@@ -25,12 +25,13 @@ demo-knowledge/
 ├── functions/
 │   └── api/
 │       ├── _middleware.ts    # Cloudflare KV IP rate-limiting middleware (20 req/hr)
-│       └── ask.ts            # Serverless RAG API endpoint
+│       ├── ask.ts            # Serverless RAG API endpoint (Hybrid RRF fusion)
+│       └── vectorSearch.ts   # Edge vector search endpoint
 ├── src/
 │   ├── components/           # React UI components (Topbar, ChatPanel, DocumentViewer, RAGPanel, etc.)
 │   ├── data/                 # Datasets (handbook.ts, itSecurityPolicy.ts, travelPolicy.ts, chunks.ts)
 │   ├── types/                # TypeScript interface definitions
-│   └── utils/                # In-memory retrieval engine and API wrapper
+│   └── utils/                # In-memory retrieval engine, RRF fusion, and API wrapper
 ├── tests/
 │   ├── unit/                 # Vitest unit test suites
 │   ├── functional/           # React component test suites
@@ -46,7 +47,7 @@ demo-knowledge/
 
 - **Strict Grounding**: Restrict AI responses strictly to provided document chunks.
 - **Interactive Attribution**: Synchronous section scrolling and 4-second amber highlight (`#FEF3C7`) upon citation click.
-- **In-Memory Speed & Zero DB Cost**: Client-side keyword and n-gram overlap retrieval over pre-chunked datasets in <10ms.
+- **Hybrid RAG Precision & Speed**: Dual-branch retrieval pairing client tokenized keyword match with serverless VectorDB semantic search, fused via Reciprocal Rank Fusion (RRF).
 - **Secret Isolation**: `LLM_API_KEY` credential strictly isolated server-side.
 - **Responsive Adaptability**: Dual-pane split layout on desktop (>=1024px) to segmented tabbed interface ("Ask" vs "Document") on mobile (<768px).
 
