@@ -99,12 +99,14 @@ describe('functions/api/ask.ts handler logging and error handling', () => {
     expect(body.citedSections).toEqual(['3.1']);
   });
 
-  it('logs console.error when JSON parsing of LLM response fails', async () => {
+  it('handles plain text LLM response gracefully with 200 fallback instead of 500 crash', async () => {
+    const plainTextResponse = 'Per TechCorp policy, working from a coffee shop in another country is permitted provided...';
+
     global.fetch = vi.fn().mockResolvedValue({
       ok: true,
       status: 200,
       json: async () => ({
-        content: [{ text: 'This is not valid JSON' }],
+        content: [{ text: plainTextResponse }],
       }),
     } as Response);
 
@@ -112,15 +114,15 @@ describe('functions/api/ask.ts handler logging and error handling', () => {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
-        question: 'What is the leave policy?',
-        documentId: 'handbook',
+        question: 'Can I work from a coffee shop abroad?',
+        documentId: 'remote-policy',
         relevantChunks: [
           {
-            chunkId: 'hb-1',
-            documentId: 'handbook',
-            sectionId: '3.1',
-            sectionTitle: 'Leave',
-            text: 'Leave is 25 days.',
+            chunkId: 'rem-1',
+            documentId: 'remote-policy',
+            sectionId: '2.1',
+            sectionTitle: 'Location Rules',
+            text: 'Working abroad is permitted up to 30 days.',
           },
         ],
       }),
@@ -131,8 +133,59 @@ describe('functions/api/ask.ts handler logging and error handling', () => {
       env: { LLM_API_KEY: 'sk-valid-key' },
     });
 
-    expect(response.status).toBe(500);
-    expect(consoleErrorSpy).toHaveBeenCalled();
+    expect(response.status).toBe(200);
+    const body = await response.json();
+    expect(body.answer).toBe(plainTextResponse);
+    expect(body.citations).toHaveLength(1);
+    expect(body.citedSections).toEqual(['2.1']);
+    expect(consoleWarnSpy).toHaveBeenCalled();
+  });
+
+  it('extracts JSON object when LLM output includes preamble text before JSON block', async () => {
+    const preambleWithJson = `Here is the response based on documents:
+\`\`\`json
+{
+  "answer": "Working abroad is allowed for 30 days.",
+  "citedSections": ["2.1"],
+  "retrievedChunks": []
+}
+\`\`\``;
+
+    global.fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      status: 200,
+      json: async () => ({
+        content: [{ text: preambleWithJson }],
+      }),
+    } as Response);
+
+    const request = new Request('http://localhost/api/ask', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        question: 'Can I work abroad?',
+        documentId: 'remote-policy',
+        relevantChunks: [
+          {
+            chunkId: 'rem-1',
+            documentId: 'remote-policy',
+            sectionId: '2.1',
+            sectionTitle: 'Location Rules',
+            text: 'Working abroad is permitted up to 30 days.',
+          },
+        ],
+      }),
+    });
+
+    const response = await onRequestPost({
+      request,
+      env: { LLM_API_KEY: 'sk-valid-key' },
+    });
+
+    expect(response.status).toBe(200);
+    const body = await response.json();
+    expect(body.answer).toBe('Working abroad is allowed for 30 days.');
+    expect(body.citedSections).toEqual(['2.1']);
   });
 
   it('sanitizes conversationHistory so message history starts with user role and alternates roles', async () => {

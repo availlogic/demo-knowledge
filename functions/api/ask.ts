@@ -236,15 +236,26 @@ STRICT RULES:
       const llmResult = await llmResponse.json();
       const contentText = llmResult.content?.[0]?.text || '';
       
-      // Strip markdown codeblock wrapper
-      const cleanJsonText = contentText.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/i, '').trim();
-
       let parsed: any;
       try {
-        parsed = JSON.parse(cleanJsonText);
+        // Attempt extracting JSON object from LLM response or strip markdown codeblock wrapper
+        const jsonMatch = contentText.match(/\{[\s\S]*\}/);
+        const textToParse = jsonMatch
+          ? jsonMatch[0]
+          : contentText.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/i, '').trim();
+
+        parsed = JSON.parse(textToParse);
       } catch (parseError) {
-        console.error(`[Cloudflare /api/ask] JSON parse failed on LLM output text: "${contentText}"`, parseError);
-        throw parseError;
+        console.warn(`[Cloudflare /api/ask] JSON parse failed on LLM output text: "${contentText}". Falling back to raw text response.`, parseError);
+        parsed = {
+          answer: contentText.trim(),
+          citedSections: citations.map((c) => c.sectionId),
+          retrievedChunks: fusedChunks.map((c) => ({
+            chunkId: c.chunkId,
+            sectionId: c.sectionId,
+            relevanceNote: `Contains relevant guidelines for section ${c.sectionId}.`,
+          })),
+        };
       }
 
       // Enrich response with citations and telemetry
