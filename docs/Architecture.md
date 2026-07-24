@@ -86,7 +86,6 @@ demo-knowledge/
 │   │   ├── DocumentSection.tsx      # Individual document section with anchor & highlight
 │   │   ├── CitationBadge.tsx        # Clickable [Section X.Y] badge component
 │   │   ├── RAGPanel.tsx             # Collapsible inspection drawer for chunk scores
-│   │   ├── BottomCTA.tsx            # Enterprise consultation conversion banner
 │   │   └── RateLimitBanner.tsx      # Banner display for HTTP 429 rate limit events
 │   ├── data/
 │   │   ├── handbook.ts              # TechCorp Employee Handbook 2026 dataset

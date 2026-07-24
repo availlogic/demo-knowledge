@@ -57,7 +57,7 @@ The Knowledge Base Q&A application is a Retrieval-Augmented Generation (RAG) web
 
 ### 3.2 Functional Testing Level
 - **Scope**: Individual React UI components, visual states, and user interaction handlers.
-- **Key Components**: `Topbar`, `IntroBanner`, `DocumentSelector`, `ChatPanel`, `ChatMessage`, `QuickQuestions`, `DocumentViewer`, `CitationBadge`, `RAGPanel`, `RateLimitBanner`, `BottomCTA`, `HelpModal`.
+- **Key Components**: `Topbar`, `IntroBanner`, `DocumentSelector`, `ChatPanel`, `ChatMessage`, `QuickQuestions`, `DocumentViewer`, `CitationBadge`, `RAGPanel`, `RateLimitBanner`, `HelpModal`.
 - **Focus Areas**: Hover/active/disabled states, light-mode color compliance, accessibility keyboard tab order, ARIA attributes.
 
 ### 3.3 Integration Testing Level

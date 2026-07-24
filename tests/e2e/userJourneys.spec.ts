@@ -148,13 +148,6 @@ test.describe('Knowledge Base Q&A End-to-End User Journeys', () => {
     await expect(page.getByText('Copied!')).toBeVisible();
   });
 
-  test('E2E-06: Service Conversion Link Verification Flow', async ({ page }) => {
-    const ctaLink = page.getByRole('link', { name: /Book a Free Consultation/i }).first();
-    await expect(ctaLink).toBeVisible();
-    await expect(ctaLink).toHaveAttribute('href', 'https://availlogic.com/book');
-    await expect(ctaLink).toHaveAttribute('target', '_blank');
-  });
-
   test('E2E-07: Hybrid RAG Search Telemetry Inspection Flow', async ({ page }) => {
     const isMobile = page.viewportSize() && page.viewportSize()!.width < 768;
 

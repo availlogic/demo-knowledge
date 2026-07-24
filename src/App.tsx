@@ -9,7 +9,6 @@ import { IntroBanner } from './components/IntroBanner';
 import { ChatPanel } from './components/ChatPanel';
 import { DocumentViewer } from './components/DocumentViewer';
 import { RAGPanel } from './components/RAGPanel';
-import { BottomCTA } from './components/BottomCTA';
 import { HelpModal } from './components/HelpModal';
 
 export function App() {
@@ -252,9 +251,6 @@ export function App() {
         citedSections={citedSections}
         citations={citations}
       />
-
-      {/* Bottom Enterprise CTA Banner */}
-      <BottomCTA />
 
       {/* Help & Info Overlay Modal */}
       <HelpModal
