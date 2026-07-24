@@ -99,8 +99,15 @@ export const onRequestPost = async (context: EventContext): Promise<Response> =>
           const embeddingResult = await context.env.AI.run(embeddingModel, {
             text: [question],
           });
-          const rawData = embeddingResult?.data || (embeddingResult as any)?.result?.data;
-          const queryVector = Array.isArray(rawData?.[0]) ? rawData[0] : (Array.isArray(rawData) ? rawData : null);
+          const rawData = (embeddingResult as any)?.data || (embeddingResult as any)?.result?.data;
+          let queryVector: number[] | null = null;
+          if (Array.isArray(rawData)) {
+            if (Array.isArray(rawData[0])) {
+              queryVector = rawData[0];
+            } else if (typeof rawData[0] === 'number') {
+              queryVector = rawData;
+            }
+          }
 
           if (queryVector) {
             const queryOptions: any = {
