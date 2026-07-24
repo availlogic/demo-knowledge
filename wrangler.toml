@@ -1,0 +1,11 @@
+name = "demo-knowledge"
+pages_build_output_dir = "dist"
+
+[vars]
+LLM_BASE_URL = "https://api.minimaxi.com/anthropic/v1/messages"
+LLM_MODEL_NAME = "MiniMax-M3"
+RATE_LIMIT_MAX = "10"
+
+[[kv_namespaces]]
+binding = "RATE_LIMIT_KV"
+id = "8d5398f33a804ef49ca493b7035b2de4"
