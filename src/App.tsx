@@ -10,12 +10,8 @@ import { ChatPanel } from './components/ChatPanel';
 import { DocumentViewer } from './components/DocumentViewer';
 import { RAGPanel } from './components/RAGPanel';
 import { HelpModal } from './components/HelpModal';
-import { useIframeAutoHeight } from './hooks/useIframeAutoHeight';
 
 export function App() {
-  // Enable iframe auto-height communication with parent window
-  useIframeAutoHeight();
-
   const [activeDocumentId, setActiveDocumentId] = useState<string>('all');
   const [activeViewingDocId, setActiveViewingDocId] = useState<string>('handbook');
   const [activeTab, setActiveTab] = useState<'ask' | 'document'>('ask');
