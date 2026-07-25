@@ -4,7 +4,6 @@ import { ChatMessage, RetrievedChunkInfo, Document, Citation, TokenOffset } from
 import { documentsRegistry } from './data/documents';
 import { retrieveRelevantChunks } from './utils/chunkRetrieval';
 import { sendAskQuery, RateLimitError } from './utils/api';
-import { Topbar } from './components/Topbar';
 import { IntroBanner } from './components/IntroBanner';
 import { ChatPanel } from './components/ChatPanel';
 import { DocumentViewer } from './components/DocumentViewer';
@@ -164,9 +163,6 @@ export function App() {
 
   return (
     <div className="flex flex-col h-screen overflow-hidden bg-stone-50 text-slate-800">
-      {/* Topbar */}
-      <Topbar onOpenHelp={() => setIsHelpModalOpen(true)} />
-
       {/* Intro Banner */}
       {isBannerVisible && (
         <IntroBanner onDismiss={() => setIsBannerVisible(false)} />

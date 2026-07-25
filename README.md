@@ -28,7 +28,7 @@ demo-knowledge/
 │       ├── ask.ts            # Serverless RAG API endpoint (Hybrid RRF fusion)
 │       └── vectorSearch.ts   # Edge vector search endpoint
 ├── src/
-│   ├── components/           # React UI components (Topbar, ChatPanel, DocumentViewer, RAGPanel, etc.)
+│   ├── components/           # React UI components (ChatPanel, DocumentViewer, RAGPanel, IntroBanner, etc.)
 │   ├── data/                 # Datasets (handbook.ts, itSecurityPolicy.ts, travelPolicy.ts, remoteWorkPolicy.ts, chunks.ts)
 │   ├── types/                # TypeScript interface definitions
 │   └── utils/                # Lexical token indexer, vector search client, RRF fusion, and API wrapper

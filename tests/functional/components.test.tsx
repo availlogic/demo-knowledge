@@ -1,16 +1,16 @@
 import { render, screen, fireEvent } from '@testing-library/react';
 import { describe, it, expect, vi } from 'vitest';
-import { Topbar } from '../../src/components/Topbar';
+import { App } from '../../src/App';
 import { DocumentSelector } from '../../src/components/DocumentSelector';
 import { CitationBadge } from '../../src/components/CitationBadge';
 import { QuickQuestions } from '../../src/components/QuickQuestions';
 import { RAGPanel } from '../../src/components/RAGPanel';
 
 describe('UI Functional Components', () => {
-  it('FTC-TOP-01: Topbar renders brand logo and title', () => {
-    render(<Topbar onOpenHelp={vi.fn()} />);
-    expect(screen.getByText('AvailLogic')).toBeInTheDocument();
-    expect(screen.getByText('Knowledge Base Q&A')).toBeInTheDocument();
+  it('FTC-APP-01: App renders headerless without Topbar or brand link', () => {
+    render(<App />);
+    expect(screen.queryByRole('banner')).not.toBeInTheDocument();
+    expect(screen.queryByText('AvailLogic')).not.toBeInTheDocument();
   });
 
   it('FTC-SEL-02: DocumentSelector triggers selection callback on tag click', () => {

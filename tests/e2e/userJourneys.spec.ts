@@ -6,8 +6,8 @@ test.describe('Knowledge Base Q&A End-to-End User Journeys', () => {
   });
 
   test('E2E-01: Quick Question Exploration Flow', async ({ page }) => {
-    // 1. Verify workspace loads with topbar heading and intro banner
-    await expect(page.getByRole('heading', { name: 'Knowledge Base Q&A' })).toBeVisible();
+    // 1. Verify workspace loads headerless with intro banner
+    await expect(page.getByRole('heading', { name: 'Knowledge Base Q&A' })).not.toBeVisible();
     await expect(page.getByText(/Interactive RAG Demo/i)).toBeVisible();
 
     // 2. Click Quick Question button
