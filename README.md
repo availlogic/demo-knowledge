@@ -112,6 +112,10 @@ npx wrangler pages deploy dist --project-name=demo-knowledge
 npx wrangler pages secret put LLM_API_KEY --project-name=demo-knowledge
 ```
 
+> [!NOTE]
+> **Static Resource Route Exclusion (`public/_routes.json`)**:
+> The project includes `public/_routes.json` which is automatically copied to `dist/_routes.json` during `npm run build`. This configuration ensures that only `/api/*` requests trigger Cloudflare Pages Functions (`functions/` directory), while all JavaScript, CSS, and static assets (`/assets/*`, `/*.*`) are served directly by Cloudflare CDN. This prevents Pages Functions from intercepting static modules and returning `text/html` MIME type errors.
+
 ### Complete Cloudflare Vectorize Setup & Multi-Document Indexing Deployment
 
 Follow these 5 steps to create, populate, and bind Cloudflare Vectorize vector database for Edge vector search across multi-document datasets:
