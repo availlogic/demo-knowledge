@@ -201,30 +201,31 @@ The system maintains three distinct curated document datasets in `src/data/`:
 
 ## 4. Cloudflare Key-Value (KV) Storage Schema
 
-Cloudflare KV namespace `RATE_LIMIT_KV` manages client IP rate limit counts server-side.
+Cloudflare KV namespace `RATE_LIMIT_KV` manages client IP rate limit logs server-side using a **Sliding Window Log** algorithm.
 
 ### 4.1 Key Format & Structure
 ```text
-rate:{client_ip}:{date_hour}
+rate:{client_ip}
 ```
-- **Example Key**: `rate:203.0.113.195:2026-07-24-08`
-- **TTL (Time To Live)**: 3,600 seconds (1 hour auto-expiration).
+- **Example Key**: `rate:203.0.113.195`
+- **`expirationTtl` (Time To Live)**: 3,600 seconds (1 hour auto-eviction for inactive IP keys).
 
 ### 4.2 Value Schema
-Values are serialized JSON strings:
+Values are serialized JSON arrays of millisecond timestamps corresponding to requests executed within the sliding window:
 ```json
-{
-  "count": 5,
-  "firstRequest": 1784880552000,
-  "lastRequest": 1784880590000
-}
+[
+  1784880552000,
+  1784880590000
+]
 ```
 
-| Field | Type | Description |
-| :--- | :--- | :--- |
-| `count` | number | Number of requests executed by this IP in the current hour window. |
-| `firstRequest` | number | Unix timestamp (ms) of the first request in the window. |
-| `lastRequest` | number | Unix timestamp (ms) of the most recent request. |
+### 4.3 Cleanup & Operational Policies
+- **In-Memory Timestamp Filtering**: Every incoming request filters out timestamps older than 1 hour (`now - ts < 3600000 ms`). This is the **sole** mechanism that trims expired timestamps from active arrays.
+- **TTL vs. Array Filtering**: `expirationTtl: 3600` only controls key deletion if no requests occur for 1 hour. Active arrays are bound by the in-memory `filter()` logic and `RATE_LIMIT_MAX`.
+- **Fail-Open Policy**: If KV operations fail or throw errors, the middleware logs the error and permits the request to proceed to guarantee API availability.
+- **Known Trade-offs**:
+  1. *Eventual Consistency*: Multi-region Cloudflare KV propagation delays may permit slight burst overages across different edge PoPs.
+  2. *Non-atomic Read-Modify-Write*: High-concurrency requests from the same IP may race during array reads and writes.
 
 ---
 

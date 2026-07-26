@@ -170,15 +170,16 @@ sequenceDiagram
     Retrieval-->>App: Return top 3-5 matched chunks
     App->>API: sendAskQuery({ question, documentId, chunks, history })
     API->>Middleware: POST /api/ask
-    Middleware->>KV: GET rate:{ip}:{hour}
-    KV-->>Middleware: Return count (e.g. 5)
+    Middleware->>KV: GET rate:{ip}
+    KV-->>Middleware: Return JSON timestamp array (e.g. [ts1, ts2])
+    Middleware->>Middleware: Filter array: now - ts < 3600000
     
-    alt Count >= 20
-        Middleware-->>API: 429 Too Many Requests
+    alt Active timestamps count >= RATE_LIMIT_MAX (10)
+        Middleware-->>API: 429 Too Many Requests (with Retry-After header)
         API-->>App: Throw RateLimitError
         App->>App: Set isRateLimited=true & display RateLimitBanner
-    else Count < 20
-        Middleware->>KV: PUT rate:{ip}:{hour} (count + 1, TTL=3600)
+    else Active timestamps count < RATE_LIMIT_MAX (10)
+        Middleware->>KV: PUT rate:{ip} ([...filtered, now], TTL=3600)
         Middleware->>Function: Forward request to ask.ts
         Function->>LLM: Send grounded prompt + chunks + question
         LLM-->>Function: Return JSON response (answer, citedSections, retrievedChunks)

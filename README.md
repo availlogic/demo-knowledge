@@ -24,7 +24,7 @@ demo-knowledge/
 ├── docs/                     # Read-only Single Source of Truth
 ├── functions/
 │   └── api/
-│       ├── _middleware.ts    # Cloudflare KV IP rate-limiting middleware (20 req/hr)
+│       ├── _middleware.ts    # Cloudflare KV IP rate-limiting middleware (Sliding window log)
 │       ├── ask.ts            # Serverless RAG API endpoint (Hybrid RRF fusion)
 │       └── vectorSearch.ts   # Edge vector search endpoint
 ├── src/

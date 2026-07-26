@@ -126,33 +126,34 @@ Derived from `docs/Architecture.md`, `docs/API_Spec.md`, `docs/Database.md`, and
 
 ## 3. Rate Limiting Middleware & Cloudflare KV (`ITC-MW`)
 
-### ITC-MW-01: Rate Limit Counter Increment & Key TTL (`_middleware.ts`)
+### ITC-MW-01: Rate Limit Timestamp Array Recording & Key TTL (`_middleware.ts`)
 - **Interface**: Cloudflare Pages Middleware ↔ Cloudflare KV (`RATE_LIMIT_KV`).
 - **Test Case ID**: `ITC-MW-01`
 - **Request Context**:
   - `CF-Connecting-IP: 203.0.113.42`
-  - Mock time: `2026-07-24T08:15:00Z` (Key: `rate:203.0.113.42:2026-07-24-08`).
+  - Mock Key: `rate:203.0.113.42`
 - **Verification Steps**:
   1. Dispatch 1st request to `/api/ask`.
-  2. Query KV namespace `RATE_LIMIT_KV` for key `rate:203.0.113.42:2026-07-24-08`.
+  2. Query KV namespace `RATE_LIMIT_KV` for key `rate:203.0.113.42`.
 - **Expected Outcome**:
-  - KV entry created with JSON value: `{"count": 1, "firstRequest": 1784880900000, "lastRequest": 1784880900000}`.
-  - Key TTL set to 3600 seconds.
+  - KV entry created with JSON timestamp array value: `[1784880900000]`.
+  - Key `expirationTtl` set to 3600 seconds.
   - Middleware invokes `context.next()` to forward request to `/api/ask.ts`.
 - **Priority**: High
 
 ### ITC-MW-02: Rate Limit Threshold Exceeded Enforcement (429 Status)
 - **Interface**: Middleware ↔ Client Browser.
 - **Test Case ID**: `ITC-MW-02`
-- **Preconditions**: KV counter for IP `203.0.113.42` equals 20 (`RATE_LIMIT_MAX = 20`).
+- **Preconditions**: KV timestamp array for IP `203.0.113.42` contains 10 active timestamps within the last 1 hour (`RATE_LIMIT_MAX = 10`).
 - **Verification Steps**:
-  1. Dispatch 21st request from IP `203.0.113.42` within the same hour window.
+  1. Dispatch 11th request from IP `203.0.113.42` within the 1-hour sliding window.
   2. Inspect HTTP status code, headers, and response payload.
 - **Expected Outcome**:
   - Middleware intercepts request and blocks call to `ask.ts`.
   - Status code: `429 Too Many Requests`.
-  - Headers include `Retry-After: 3600`.
-  - Response JSON: `{"error": "Too Many Requests", "message": "You've reached the demo limit...", "retryAfterSeconds": 3600}`.
+  - KV `put` operation is NOT invoked.
+  - Headers include dynamic `Retry-After: <seconds>`.
+  - Response JSON: `{"error": "Too Many Requests", "message": "You've reached the demo limit...", "retryAfterSeconds": <seconds>}`.
 - **Priority**: Critical
 
 ---

@@ -179,11 +179,14 @@ Returned on server-side failures (e.g. missing API key, LLM gateway failure).
 ### 3.1 Rate Limit Middleware (`functions/api/_middleware.ts`)
 - **Execution Target**: Intercepts all incoming requests matching `/api/*`.
 - **IP Extraction**: Evaluates `request.headers.get("CF-Connecting-IP")` or falls back to `"127.0.0.1"` in development environments.
-- **KV Key Format**: `rate:{ip}:{yyyy-mm-dd-hh}` (e.g., `rate:198.51.100.42:2026-07-24-08`).
+- **KV Key Format**: `rate:{ip}` (e.g., `rate:198.51.100.42`).
+- **Storage Value**: JSON array of request timestamps (`[number, number, ...]`).
 - **Logic**:
-  1. Retrieve current count from `context.env.RATE_LIMIT_KV`.
-  2. If count >= `RATE_LIMIT_MAX` (default: `20`), return `HTTP 429` JSON response.
-  3. If count < 20, increment count, set TTL to `3600` seconds, update KV, and call `context.next()`.
+  1. Retrieve timestamp array from `context.env.RATE_LIMIT_KV`.
+  2. Filter array in-memory for entries within the 1-hour window (`now - ts < 3600000 ms`).
+  3. If array length >= `RATE_LIMIT_MAX` (default: `10`), compute dynamic `Retry-After` header seconds and return `HTTP 429` JSON response without modifying KV.
+  4. If array length < `RATE_LIMIT_MAX`, push `now` to array, set `expirationTtl: 3600` on key write, update KV, and call `context.next()`.
+  5. **Fail-Open**: If KV throws an error, log it and proceed via `context.next()`.
 
 ---
 
